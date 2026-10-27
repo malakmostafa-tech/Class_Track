@@ -1,0 +1,25 @@
+/// Authentication Feature Module (Module A) - Public API.
+///
+/// Exports all domain models, validators, reusable UI components,
+/// and presentation pages for ClassTrack authentication.
+library;
+
+// Domain Layer Exports
+export 'domain/models/user_role.dart';
+export 'domain/validators/auth_validators.dart';
+
+// Presentation Layer Exports (Widgets & Reusable UI)
+export 'presentation/widgets/auth_layout.dart';
+export 'presentation/widgets/brand_logo.dart';
+export 'presentation/widgets/auth_header.dart';
+export 'presentation/widgets/auth_text_field.dart';
+export 'presentation/widgets/auth_password_field.dart';
+export 'presentation/widgets/auth_role_selector.dart';
+export 'presentation/widgets/auth_primary_button.dart';
+export 'presentation/widgets/auth_info_card.dart';
+export 'presentation/widgets/reset_password_confirmation.dart';
+
+// Presentation Layer Exports (Pages)
+export 'presentation/pages/sign_in_page.dart';
+export 'presentation/pages/register_page.dart';
+export 'presentation/pages/reset_password_page.dart';

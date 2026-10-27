@@ -12,7 +12,9 @@ abstract final class AppColors {
   // ==========================================
   static const Color primary = Color(0xFF2563EB); // Blue 600
   static const Color primaryLight = Color(0xFF3B82F6); // Blue 500
-  static const Color primaryDark = Color(0xFF172554); // Navy 950 (Brand Banner & Header)
+  static const Color primaryDark = Color(
+    0xFF172554,
+  ); // Navy 950 (Brand Banner & Header)
   static const Color primaryContainer = Color(0xFFEFF6FF); // Blue 50
   static const Color onPrimaryContainer = Color(0xFF1E40AF); // Blue 800
 
@@ -45,7 +47,9 @@ abstract final class AppColors {
   static const Color onWarningContainer = Color(0xFF78350F); // Amber 900
 
   static const Color error = Color(0xFFDC2626); // Red 600
-  static const Color errorDark = Color(0xFFB91C1C); // Red 700 (Destructive Button)
+  static const Color errorDark = Color(
+    0xFFB91C1C,
+  ); // Red 700 (Destructive Button)
   static const Color errorContainer = Color(0xFFFEE2E2); // Red 100
   static const Color onErrorContainer = Color(0xFF7F1D1D); // Red 900
 
@@ -71,7 +75,9 @@ abstract final class AppColors {
   // ==========================================
   // Two-Minute Classroom Specific Tokens
   // ==========================================
-  static const Color timerBannerBg = Color(0xFF172554); // Deep Navy timer background
+  static const Color timerBannerBg = Color(
+    0xFF172554,
+  ); // Deep Navy timer background
   static const Color timerBannerText = Color(0xFFFFFFFF);
 
   // ==========================================
@@ -95,6 +101,22 @@ abstract final class AppColors {
   static const Color darkTextPrimary = Color(0xFFF8FAFC); // Slate 50
   static const Color darkTextSecondary = Color(0xFF94A3B8); // Slate 400
   static const Color darkTextHint = Color(0xFF64748B); // Slate 500
+
+  // ==========================================
+  // Convenient Design Token Aliases
+  // ==========================================
+  static const Color brandBlue = primary;
+  static const Color primaryNavy = primaryDark;
+  static const Color background = lightBackground;
+  static const Color cardWhite = lightSurface;
+  static const Color borderLight = lightBorder;
+  static const Color textMuted = lightTextSecondary;
+  static const Color blueLight = primaryContainer;
+  static const Color blueBorder = Color(0xFFBFDBFE);
+  static const Color tealDark = secondaryDark;
+  static const Color tealSuccess = secondary;
+  static const Color errorRed = error;
+  static const Color errorLight = errorContainer;
 
   // ==========================================
   // Common Utilities
