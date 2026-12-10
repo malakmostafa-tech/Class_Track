@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../features/auth/auth.dart';
 import '../../features/intro/intro.dart';
 import 'app_routes.dart';
 
@@ -36,33 +37,16 @@ final class AppRouter {
       // Auth Feature
       // ==========================================
       case AppRoutes.login:
-        return _buildRoute(
-          const _PlaceholderPage(
-            title: 'Login',
-            routeName: AppRoutes.login,
-            featurePath: 'lib/features/auth/presentation/pages/login_page.dart',
-          ),
-          settings: settings,
-        );
+        return _buildRoute(const SignInPage(), settings: settings);
 
       case AppRoutes.register:
-        return _buildRoute(
-          const _PlaceholderPage(
-            title: 'Register / Sign Up',
-            routeName: AppRoutes.register,
-            featurePath: 'lib/features/auth/presentation/pages/register_page.dart',
-          ),
-          settings: settings,
-        );
+        return _buildRoute(const RegisterPage(), settings: settings);
 
       case AppRoutes.forgotPassword:
+      case AppRoutes.resetPassword:
+        final initialEmail = arguments is String ? arguments : null;
         return _buildRoute(
-          const _PlaceholderPage(
-            title: 'Forgot Password',
-            routeName: AppRoutes.forgotPassword,
-            featurePath:
-                'lib/features/auth/presentation/pages/forgot_password_page.dart',
-          ),
+          ResetPasswordPage(initialEmail: initialEmail),
           settings: settings,
         );
 
@@ -71,20 +55,7 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'OTP Verification',
             routeName: AppRoutes.otpVerification,
-            featurePath:
-                'lib/features/auth/presentation/pages/otp_verification_page.dart',
-            arguments: arguments,
-          ),
-          settings: settings,
-        );
-
-      case AppRoutes.resetPassword:
-        return _buildRoute(
-          _PlaceholderPage(
-            title: 'Reset Password',
-            routeName: AppRoutes.resetPassword,
-            featurePath:
-                'lib/features/auth/presentation/pages/reset_password_page.dart',
+            featurePath: 'lib/features/auth/presentation/pages/otp_verification_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -123,8 +94,7 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Class Details',
             routeName: AppRoutes.classDetails,
-            featurePath:
-                'lib/features/classes/presentation/pages/class_details_page.dart',
+            featurePath: 'lib/features/classes/presentation/pages/class_details_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -135,8 +105,7 @@ final class AppRouter {
           const _PlaceholderPage(
             title: 'Create Class',
             routeName: AppRoutes.createClass,
-            featurePath:
-                'lib/features/classes/presentation/pages/create_class_page.dart',
+            featurePath: 'lib/features/classes/presentation/pages/create_class_page.dart',
           ),
           settings: settings,
         );
@@ -161,8 +130,7 @@ final class AppRouter {
           const _PlaceholderPage(
             title: 'Attendance',
             routeName: AppRoutes.attendance,
-            featurePath:
-                'lib/features/attendance/presentation/pages/attendance_page.dart',
+            featurePath: 'lib/features/attendance/presentation/pages/attendance_page.dart',
           ),
           settings: settings,
         );
@@ -172,8 +140,7 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Take Attendance',
             routeName: AppRoutes.takeAttendance,
-            featurePath:
-                'lib/features/attendance/presentation/pages/take_attendance_page.dart',
+            featurePath: 'lib/features/attendance/presentation/pages/take_attendance_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -184,8 +151,7 @@ final class AppRouter {
           const _PlaceholderPage(
             title: 'QR Attendance Scanner',
             routeName: AppRoutes.attendanceScanner,
-            featurePath:
-                'lib/features/attendance/presentation/pages/attendance_scanner_page.dart',
+            featurePath: 'lib/features/attendance/presentation/pages/attendance_scanner_page.dart',
           ),
           settings: settings,
         );
@@ -195,8 +161,7 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Attendance Details',
             routeName: AppRoutes.attendanceDetails,
-            featurePath:
-                'lib/features/attendance/presentation/pages/attendance_details_page.dart',
+            featurePath: 'lib/features/attendance/presentation/pages/attendance_details_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -271,8 +236,7 @@ final class AppRouter {
           const _PlaceholderPage(
             title: 'Enrollments',
             routeName: AppRoutes.enrollments,
-            featurePath:
-                'lib/features/enrollments/presentation/pages/enrollments_page.dart',
+            featurePath: 'lib/features/enrollments/presentation/pages/enrollments_page.dart',
           ),
           settings: settings,
         );
@@ -282,8 +246,7 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Enroll Student',
             routeName: AppRoutes.enrollStudent,
-            featurePath:
-                'lib/features/enrollments/presentation/pages/enroll_student_page.dart',
+            featurePath: 'lib/features/enrollments/presentation/pages/enroll_student_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -297,8 +260,7 @@ final class AppRouter {
           const _PlaceholderPage(
             title: 'Session History',
             routeName: AppRoutes.sessionHistory,
-            featurePath:
-                'lib/features/session_history/presentation/pages/session_history_page.dart',
+            featurePath: 'lib/features/session_history/presentation/pages/session_history_page.dart',
           ),
           settings: settings,
         );
@@ -308,8 +270,7 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Session Details',
             routeName: AppRoutes.sessionDetails,
-            featurePath:
-                'lib/features/session_history/presentation/pages/session_details_page.dart',
+            featurePath: 'lib/features/session_history/presentation/pages/session_details_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -334,8 +295,7 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Edit Profile',
             routeName: AppRoutes.editProfile,
-            featurePath:
-                'lib/features/profile/presentation/pages/edit_profile_page.dart',
+            featurePath: 'lib/features/profile/presentation/pages/edit_profile_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -365,10 +325,7 @@ final class AppRouter {
     Widget page, {
     required RouteSettings settings,
   }) {
-    return MaterialPageRoute<dynamic>(
-      builder: (_) => page,
-      settings: settings,
-    );
+    return MaterialPageRoute<dynamic>(builder: (_) => page, settings: settings);
   }
 
   /// Helper to build a smooth fade transition route.
@@ -418,19 +375,13 @@ final class AppRouter {
                   const SizedBox(height: 16),
                   const Text(
                     '404 - Page Not Found',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'No route defined for "${settings.name}".',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
                   ),
                   const SizedBox(height: 24),
                   FilledButton.icon(
@@ -438,9 +389,8 @@ final class AppRouter {
                       if (Navigator.of(context).canPop()) {
                         Navigator.of(context).pop();
                       } else {
-                        Navigator.of(context).pushReplacementNamed(
-                          AppRoutes.initial,
-                        );
+                        Navigator.of(context)
+                            .pushReplacementNamed(AppRoutes.initial);
                       }
                     },
                     icon: const Icon(Icons.arrow_back),
@@ -478,10 +428,7 @@ class _PlaceholderPage extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: Text(title), centerTitle: true),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
@@ -491,7 +438,9 @@ class _PlaceholderPage extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                  color: theme.colorScheme.primaryContainer.withValues(
+                    alpha: 0.5,
+                  ),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -509,7 +458,10 @@ class _PlaceholderPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
@@ -538,7 +490,9 @@ class _PlaceholderPage extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                   side: BorderSide(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.5,
+                    ),
                   ),
                 ),
                 child: Padding(

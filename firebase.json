@@ -1,0 +1,27 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "classtrack-7080f",
+          "appId": "1:99595127439:android:27bd056b1acaf7c2e2befa",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "classtrack-7080f",
+          "configurations": {
+            "android": "1:99595127439:android:27bd056b1acaf7c2e2befa",
+            "ios": "1:99595127439:ios:a6054509857be3bbe2befa"
+          }
+        }
+      }
+    }
+  }
+}
