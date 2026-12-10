@@ -1,11 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:class_track/features/auth/domain/entities/auth_user.dart';
+import 'package:class_track/features/auth/domain/repositories/auth_repository.dart';
+import 'package:class_track/features/auth/domain/usecases/send_password_reset_email.dart';
 import 'package:class_track/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:class_track/features/auth/presentation/widgets/reset_password_confirmation.dart';
 
+class _FakeResetAuthRepository implements AuthRepository {
+  @override
+  AuthUser? get currentUser => null;
+
+  @override
+  Future<AuthUser> registerWithEmailAndPassword({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    return AuthUser(uid: 'uid-1', email: email, displayName: displayName);
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    await Future.delayed(const Duration(milliseconds: 50));
+  }
+
+  @override
+  Future<AuthUser> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) async {
+    return AuthUser(uid: 'uid-1', email: email);
+  }
+
+  @override
+  Future<void> signOut() async {}
+}
+
 void main() {
-  Widget buildTestWidget({String? initialEmail}) {
-    return MaterialApp(home: ResetPasswordPage(initialEmail: initialEmail));
+  Widget buildTestWidget({
+    String? initialEmail,
+    SendPasswordResetEmail? sendPasswordResetEmailUseCase,
+  }) {
+    return MaterialApp(
+      home: ResetPasswordPage(
+        initialEmail: initialEmail,
+        sendPasswordResetEmailUseCase: sendPasswordResetEmailUseCase,
+      ),
+    );
   }
 
   group('ResetPasswordPage Widget Tests', () {
@@ -44,7 +85,13 @@ void main() {
     testWidgets('successful submission switches to confirmation state', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(buildTestWidget());
+      await tester.pumpWidget(
+        buildTestWidget(
+          sendPasswordResetEmailUseCase: SendPasswordResetEmail(
+            _FakeResetAuthRepository(),
+          ),
+        ),
+      );
 
       await tester.enterText(
         find.byType(TextField),
@@ -55,7 +102,7 @@ void main() {
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      await tester.pump(const Duration(milliseconds: 800)); // Finish delay
+      await tester.pump(const Duration(milliseconds: 100)); // Finish delay
       await tester.pumpAndSettle();
 
       expect(find.byType(ResetPasswordConfirmation), findsOneWidget);

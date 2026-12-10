@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/di/app_dependencies.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/errors/auth_failure.dart';
+import '../../domain/usecases/send_password_reset_email.dart';
 import '../../domain/validators/auth_validators.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_info_card.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_primary_button.dart';
+import '../widgets/auth_snackbar.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/reset_password_confirmation.dart';
 
 /// Screen 03: Reset Password / Forgot Password screen for ClassTrack.
 ///
 /// Features client-side email format validation, loading state, security disclaimer,
-/// and a dedicated confirmation state that clearly separates frontend presentation
-/// from future Firebase `sendPasswordResetEmail()` integration.
+/// and a dedicated confirmation state backed by [SendPasswordResetEmail].
 class ResetPasswordPage extends StatefulWidget {
   final String? initialEmail;
+  final SendPasswordResetEmail? sendPasswordResetEmailUseCase;
 
-  const ResetPasswordPage({super.key, this.initialEmail});
+  const ResetPasswordPage({
+    super.key,
+    this.initialEmail,
+    this.sendPasswordResetEmailUseCase,
+  });
 
   @override
   State<ResetPasswordPage> createState() => _ResetPasswordPageState();
@@ -52,6 +60,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   }
 
   Future<void> _handleSendResetLink() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
 
     setState(() {
@@ -63,16 +72,45 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
     setState(() => _isLoading = true);
 
-    // Simulate network delay (Ready for FirebaseAuth sendPasswordResetEmail)
-    await Future.delayed(const Duration(milliseconds: 700));
+    final sendResetEmail =
+        widget.sendPasswordResetEmailUseCase ??
+        AppDependencies.sendPasswordResetEmail;
+    final email = _emailController.text.trim();
 
-    if (!mounted) return;
+    try {
+      await sendResetEmail(email: email);
 
-    setState(() {
-      _isLoading = false;
-      _isSubmittedSuccess = true;
-      _submittedEmail = _emailController.text.trim();
-    });
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _isSubmittedSuccess = true;
+        _submittedEmail = email;
+      });
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      // Preserve user privacy when an account does not exist.
+      if (failure.code == 'user-not-found') {
+        setState(() {
+          _isLoading = false;
+          _isSubmittedSuccess = true;
+          _submittedEmail = email;
+        });
+        return;
+      }
+      setState(() {
+        _isLoading = false;
+        if (failure.field == AuthErrorField.email) {
+          _emailError = failure.message;
+        }
+      });
+      if (failure.field != AuthErrorField.email) {
+        AuthSnackBar.showError(context, failure.message);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      AuthSnackBar.showError(context, 'Unexpected error: $e');
+    }
   }
 
   void _resetToForm() {

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/di/app_dependencies.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/errors/auth_failure.dart';
 import '../../domain/models/user_role.dart';
+import '../../domain/usecases/register_with_email.dart';
 import '../../domain/validators/auth_validators.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_password_field.dart';
 import '../widgets/auth_primary_button.dart';
 import '../widgets/auth_role_selector.dart';
+import '../widgets/auth_snackbar.dart';
 import '../widgets/auth_text_field.dart';
 
 /// Screen 02: Create Account / Registration screen for ClassTrack.
@@ -16,8 +20,13 @@ import '../widgets/auth_text_field.dart';
 /// validation, password match verification, university selection, and terms agreement.
 class RegisterPage extends StatefulWidget {
   final VoidCallback? onRegisterSuccess;
+  final RegisterWithEmail? registerUseCase;
 
-  const RegisterPage({super.key, this.onRegisterSuccess});
+  const RegisterPage({
+    super.key,
+    this.onRegisterSuccess,
+    this.registerUseCase,
+  });
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -181,43 +190,58 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> _handleRegister() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
 
     if (!_validateForm()) return;
 
     setState(() => _isLoading = true);
 
-    // Simulate account registration (Ready for FirebaseAuth createUserWithEmailAndPassword)
-    await Future.delayed(const Duration(milliseconds: 750));
+    final register = widget.registerUseCase ?? AppDependencies.registerWithEmail;
+    try {
+      await register(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        displayName: _fullNameController.text.trim(),
+      );
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() => _isLoading = false);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.check_circle_outline_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Welcome, ${_fullNameController.text.trim()}! Account created.',
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.tealDark,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      AuthSnackBar.showSuccess(
+        context,
+        'Welcome, ${_fullNameController.text.trim()}! Account created.',
+      );
 
-    widget.onRegisterSuccess?.call();
-    Navigator.of(context).pop();
+      widget.onRegisterSuccess?.call();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      _handleAuthFailure(failure);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      AuthSnackBar.showError(context, 'Unexpected error: $e');
+    }
+  }
+
+  void _handleAuthFailure(AuthFailure failure) {
+    setState(() {
+      _isLoading = false;
+      switch (failure.field) {
+        case AuthErrorField.email:
+          _emailError = failure.message;
+        case AuthErrorField.password:
+          _passwordError = failure.message;
+        case AuthErrorField.general:
+          break;
+      }
+    });
+    if (failure.field == AuthErrorField.general) {
+      AuthSnackBar.showError(context, failure.message);
+    }
   }
 
   @override

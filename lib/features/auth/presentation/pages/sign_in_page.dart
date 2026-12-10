@@ -1,11 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../app/di/app_dependencies.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/errors/auth_failure.dart';
+import '../../domain/usecases/sign_in_with_email.dart';
 import '../../domain/validators/auth_validators.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_password_field.dart';
 import '../widgets/auth_primary_button.dart';
+import '../widgets/auth_snackbar.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/brand_logo.dart';
 import 'register_page.dart';
@@ -24,11 +28,13 @@ import 'reset_password_page.dart';
 class SignInPage extends StatefulWidget {
   final VoidCallback? onSignInSuccess;
   final bool showDemoAccounts;
+  final SignInWithEmail? signInUseCase;
 
   const SignInPage({
     super.key,
     this.onSignInSuccess,
     this.showDemoAccounts = kDebugMode,
+    this.signInUseCase,
   });
 
   @override
@@ -89,36 +95,46 @@ class _SignInPageState extends State<SignInPage> {
 
     setState(() => _isLoading = true);
 
-    // Simulated client-side delay (Ready for FirebaseAuth signInWithEmailAndPassword)
-    await Future.delayed(const Duration(milliseconds: 700));
+    final signIn = widget.signInUseCase ?? AppDependencies.signInWithEmail;
+    try {
+      await signIn(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() => _isLoading = false);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.check_circle_outline_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Signed in successfully as ${_emailController.text.trim()}!',
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.tealDark,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      AuthSnackBar.showSuccess(
+        context,
+        'Signed in successfully as ${_emailController.text.trim()}!',
+      );
+      widget.onSignInSuccess?.call();
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      _handleAuthFailure(failure);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      AuthSnackBar.showError(context, 'Unexpected error: $e');
+    }
+  }
 
-    widget.onSignInSuccess?.call();
+  void _handleAuthFailure(AuthFailure failure) {
+    setState(() {
+      _isLoading = false;
+      switch (failure.field) {
+        case AuthErrorField.email:
+          _emailError = failure.message;
+        case AuthErrorField.password:
+          _passwordError = failure.message;
+        case AuthErrorField.general:
+          break;
+      }
+    });
+    if (failure.field == AuthErrorField.general) {
+      AuthSnackBar.showError(context, failure.message);
+    }
   }
 
   void _fillDemoCredentials({required bool isStudent}) {
@@ -137,9 +153,7 @@ class _SignInPageState extends State<SignInPage> {
   void _navigateToRegister() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => RegisterPage(
-          onRegisterSuccess: widget.onSignInSuccess,
-        ),
+        builder: (_) => RegisterPage(onRegisterSuccess: widget.onSignInSuccess),
       ),
     );
   }
@@ -147,9 +161,8 @@ class _SignInPageState extends State<SignInPage> {
   void _navigateToForgotPassword() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ResetPasswordPage(
-          initialEmail: _emailController.text.trim(),
-        ),
+        builder: (_) =>
+            ResetPasswordPage(initialEmail: _emailController.text.trim()),
       ),
     );
   }
@@ -322,7 +335,10 @@ class _SignInPageState extends State<SignInPage> {
             const SizedBox(height: 18),
             Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(20),
@@ -352,7 +368,10 @@ class _SignInPageState extends State<SignInPage> {
                           : () => _fillDemoCredentials(isStudent: true),
                       borderRadius: BorderRadius.circular(4),
                       child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         child: Text(
                           'Student',
                           style: TextStyle(
@@ -376,7 +395,10 @@ class _SignInPageState extends State<SignInPage> {
                           : () => _fillDemoCredentials(isStudent: false),
                       borderRadius: BorderRadius.circular(4),
                       child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         child: Text(
                           'Teacher',
                           style: TextStyle(

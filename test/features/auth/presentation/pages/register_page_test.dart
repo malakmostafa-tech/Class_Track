@@ -1,11 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:class_track/core/errors/auth_failure.dart';
+import 'package:class_track/features/auth/domain/entities/auth_user.dart';
+import 'package:class_track/features/auth/domain/repositories/auth_repository.dart';
+import 'package:class_track/features/auth/domain/usecases/register_with_email.dart';
 import 'package:class_track/features/auth/presentation/pages/register_page.dart';
 
+class _FakeRegisterAuthRepository implements AuthRepository {
+  AuthFailure? failureToThrow;
+
+  @override
+  AuthUser? get currentUser => null;
+
+  @override
+  Future<AuthUser> registerWithEmailAndPassword({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 50));
+    if (failureToThrow != null) throw failureToThrow!;
+    return AuthUser(uid: 'uid-1', email: email, displayName: displayName);
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {}
+
+  @override
+  Future<AuthUser> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) async {
+    return AuthUser(uid: 'uid-1', email: email);
+  }
+
+  @override
+  Future<void> signOut() async {}
+}
+
 void main() {
-  Widget buildTestWidget({VoidCallback? onRegisterSuccess}) {
+  Widget buildTestWidget({
+    VoidCallback? onRegisterSuccess,
+    RegisterWithEmail? registerUseCase,
+  }) {
     return MaterialApp(
-      home: RegisterPage(onRegisterSuccess: onRegisterSuccess),
+      home: RegisterPage(
+        onRegisterSuccess: onRegisterSuccess,
+        registerUseCase: registerUseCase,
+      ),
     );
   }
 
@@ -115,6 +157,51 @@ void main() {
 
       // Selected university should now be displayed
       expect(find.text('Ain Shams University'), findsOneWidget);
+    });
+
+    testWidgets('shows email-already-in-use error and succeeds when resolved', (
+      WidgetTester tester,
+    ) async {
+      setupDeviceSize(tester);
+      final fakeRepo = _FakeRegisterAuthRepository()
+        ..failureToThrow = const AuthFailure(
+          code: 'email-already-in-use',
+          message: 'The account already exists for that email.',
+          field: AuthErrorField.email,
+        );
+      bool successCalled = false;
+
+      await tester.pumpWidget(
+        buildTestWidget(
+          onRegisterSuccess: () => successCalled = true,
+          registerUseCase: RegisterWithEmail(fakeRepo),
+        ),
+      );
+
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Alex Rivera');
+      await tester.enterText(fields.at(1), 'alex@classtrack.edu');
+      await tester.enterText(fields.at(2), 'Password123');
+      await tester.enterText(fields.at(3), 'Password123');
+      await tester.enterText(fields.at(4), 'STU-2026-01');
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('The account already exists for that email.'),
+        findsOneWidget,
+      );
+      expect(successCalled, isFalse);
+
+      fakeRepo.failureToThrow = null;
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+
+      expect(successCalled, isTrue);
     });
   });
 }
