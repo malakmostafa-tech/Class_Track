@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/auth/auth.dart';
+import '../../features/intro/intro.dart';
 import 'app_routes.dart';
 
 /// Central route generator for the ClassTrack application.
@@ -17,13 +18,25 @@ final class AppRouter {
 
     switch (settings.name) {
       // ==========================================
-      // Initial / Splash / Auth Feature
+      // Initial / Splash / Intro
       // ==========================================
       case AppRoutes.initial:
-      case AppRoutes.login:
-        return _buildRoute(const SignInPage(), settings: settings);
-
       case AppRoutes.splash:
+        return _buildRoute(
+          const SplashPage(),
+          settings: settings,
+        );
+
+      case AppRoutes.intro:
+        return _buildFadeRoute(
+          const IntroPage(),
+          settings: settings,
+        );
+
+      // ==========================================
+      // Auth Feature
+      // ==========================================
+      case AppRoutes.login:
         return _buildRoute(const SignInPage(), settings: settings);
 
       case AppRoutes.register:
@@ -313,6 +326,29 @@ final class AppRouter {
     required RouteSettings settings,
   }) {
     return MaterialPageRoute<dynamic>(builder: (_) => page, settings: settings);
+  }
+
+  /// Helper to build a smooth fade transition route.
+  static Route<dynamic> _buildFadeRoute(
+    Widget page, {
+    required RouteSettings settings,
+    Duration duration = const Duration(milliseconds: 350),
+  }) {
+    return PageRouteBuilder<dynamic>(
+      settings: settings,
+      transitionDuration: duration,
+      reverseTransitionDuration: duration,
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeInOut,
+          ),
+          child: child,
+        );
+      },
+    );
   }
 
   /// Builds a fallback route when navigation is requested for an unregistered route name.

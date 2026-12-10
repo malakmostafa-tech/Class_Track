@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:class_track/main.dart';
 
 void main() {
-  testWidgets('App initializes with SignInPage on initial route', (
+  testWidgets('App initializes with Splash screen on startup', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(800, 1200);
@@ -15,8 +15,45 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
 
-    // Verify that the initial route renders the Welcome/Sign In screen.
+    // Verify that ClassTrack brand title and subtitle render.
+    expect(find.text('ClassTrack'), findsOneWidget);
+    expect(
+      find.text('University attendance,\nconnected to your classroom.'),
+      findsOneWidget,
+    );
+
+    // Drain SplashPage navigation timer to prevent pending timer error.
+    await tester.pump(const Duration(milliseconds: 2300));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Navigation works from Splash to Intro to SignIn and Register', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pump();
+
+    // Splash -> Intro
+    await tester.pump(const Duration(milliseconds: 2300));
+    await tester.pumpAndSettle();
+    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+
+    // Intro -> SignIn
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Sign In'), findsOneWidget);
+
+    // Back to Intro -> Register
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsOneWidget);
   });
 }
