@@ -115,6 +115,7 @@ abstract final class AppColors {
   static const Color blueBorder = Color(0xFFBFDBFE);
   static const Color tealDark = secondaryDark;
   static const Color tealSuccess = secondary;
+  static const Color tealLight = Color(0xFFF0FDFA);
   static const Color errorRed = error;
   static const Color errorLight = errorContainer;
 
