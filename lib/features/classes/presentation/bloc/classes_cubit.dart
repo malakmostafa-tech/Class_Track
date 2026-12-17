@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../domain/entities/class_entity.dart';
 import '../../domain/errors/class_exceptions.dart';
 import '../../domain/usecases/check_student_enrollment_usecase.dart';
 import '../../domain/usecases/create_class_usecase.dart';
@@ -14,6 +17,7 @@ class ClassesCubit extends Cubit<ClassesState> {
   final GetTeacherClassesUseCase getTeacherClassesUseCase;
   final JoinClassByCodeUseCase joinClassByCodeUseCase;
   final CheckStudentEnrollmentUseCase checkStudentEnrollmentUseCase;
+  StreamSubscription<List<ClassEntity>>? _teacherClassesSub;
 
   ClassesCubit({
     required this.createClassUseCase,
@@ -86,8 +90,27 @@ class ClassesCubit extends Cubit<ClassesState> {
     }
   }
 
+  /// Subscribes to a real-time stream of classes for [teacherId] when available.
+  void watchTeacherClasses(Stream<List<ClassEntity>> stream) {
+    _teacherClassesSub?.cancel();
+    _teacherClassesSub = stream.listen(
+      (classes) {
+        if (!isClosed) emit(TeacherClassesLoaded(classes));
+      },
+      onError: (Object e) {
+        if (!isClosed) emit(ClassesError('Failed to stream classes: $e'));
+      },
+    );
+  }
+
   /// Resets the state machine back to [ClassesInitial].
   void resetToInitial() {
     emit(const ClassesInitial());
+  }
+
+  @override
+  Future<void> close() {
+    _teacherClassesSub?.cancel();
+    return super.close();
   }
 }

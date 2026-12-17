@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import '../models/auth_user_model.dart';
 
@@ -19,6 +20,8 @@ abstract interface class AuthRemoteDataSource {
 
   Future<void> sendPasswordResetEmail({required String email});
 
+  Future<void> deleteCurrentUser();
+
   Future<void> signOut();
 }
 
@@ -32,6 +35,9 @@ class FirebaseAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   AuthUserModel? get currentUser {
+    if (_firebaseAuth == null && Firebase.apps.isEmpty) {
+      return null;
+    }
     final user = _auth.currentUser;
     return user == null ? null : AuthUserModel.fromFirebaseUser(user);
   }
@@ -87,6 +93,14 @@ class FirebaseAuthRemoteDataSource implements AuthRemoteDataSource {
   @override
   Future<void> sendPasswordResetEmail({required String email}) {
     return _auth.sendPasswordResetEmail(email: email);
+  }
+
+  @override
+  Future<void> deleteCurrentUser() async {
+    final user = _auth.currentUser;
+    if (user != null) {
+      await user.delete();
+    }
   }
 
   @override

@@ -24,6 +24,7 @@ export 'presentation/widgets/auth_primary_button.dart';
 export 'presentation/widgets/auth_info_card.dart';
 export 'presentation/widgets/auth_snackbar.dart';
 export 'presentation/widgets/reset_password_confirmation.dart';
+export 'presentation/navigation/auth_role_navigator.dart';
 
 // Presentation Layer Exports (Pages)
 export 'presentation/pages/sign_in_page.dart';

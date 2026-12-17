@@ -2,9 +2,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'app/di/app_dependencies.dart';
 import 'app/router/app_router.dart';
 import 'app/router/app_routes.dart';
 import 'core/theme/theme.dart';
+import 'features/attendance/attendance.dart';
 import 'features/classes/classes.dart';
 import 'firebase_options.dart';
 
@@ -18,49 +20,9 @@ void main() async {
 }
 
 Future<ClassRepository> _createDefaultClassRepository() async {
-  final remoteDataSource = InMemoryClassRemoteDataSource();
-  final classRepository = ClassRepositoryImpl(
-    remoteDataSource: remoteDataSource,
+  return ClassRepositoryImpl(
+    remoteDataSource: FirestoreClassRemoteDataSource(),
   );
-
-  await remoteDataSource.createClass(
-    ClassModel(
-      id: 'cs201',
-      name: 'Data Structures',
-      courseCode: 'CS201',
-      description:
-          'Algorithms and Data Structures course covering queues, stacks, trees.',
-      joinCode: 'DS2026',
-      teacherId: 'teacher_maya',
-      teacherName: 'Dr. Maya Chen',
-      enrolledStudentIds: const ['std_01', 'std_02', 'std_03'],
-      createdAt: DateTime.now().subtract(const Duration(days: 7)),
-      isActive: true,
-      room: 'Engineering 204',
-      schedule: 'Mon / Wed • 10:00 AM',
-      term: 'Fall 2026',
-    ),
-  );
-
-  await remoteDataSource.createClass(
-    ClassModel(
-      id: 'cs202',
-      name: 'Database Systems',
-      courseCode: 'CS202',
-      description: 'Relational & NoSQL Database design and normalization.',
-      joinCode: 'DB2026',
-      teacherId: 'teacher_maya',
-      teacherName: 'Dr. Maya Chen',
-      enrolledStudentIds: const ['std_01'],
-      createdAt: DateTime.now().subtract(const Duration(days: 3)),
-      isActive: true,
-      room: 'Hall 3',
-      schedule: 'Tue / Thu • 12:00 PM',
-      term: 'Fall 2026',
-    ),
-  );
-
-  return classRepository;
 }
 
 class MyApp extends StatelessWidget {
@@ -74,13 +36,22 @@ class MyApp extends StatelessWidget {
         classRepository ??
         ClassRepositoryImpl(remoteDataSource: InMemoryClassRemoteDataSource());
 
-    return BlocProvider<ClassesCubit>(
-      create: (_) => ClassesCubit(
-        createClassUseCase: CreateClassUseCase(repo),
-        getTeacherClassesUseCase: GetTeacherClassesUseCase(repo),
-        joinClassByCodeUseCase: JoinClassByCodeUseCase(repo),
-        checkStudentEnrollmentUseCase: CheckStudentEnrollmentUseCase(repo),
-      ),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ClassesCubit>(
+          create: (_) => ClassesCubit(
+            createClassUseCase: CreateClassUseCase(repo),
+            getTeacherClassesUseCase: GetTeacherClassesUseCase(repo),
+            joinClassByCodeUseCase: JoinClassByCodeUseCase(repo),
+            checkStudentEnrollmentUseCase: CheckStudentEnrollmentUseCase(repo),
+          ),
+        ),
+        BlocProvider<AttendanceSessionCubit>(
+          create: (_) => AttendanceSessionCubit(
+            repository: AppDependencies.attendanceRepository,
+          ),
+        ),
+      ],
       child: MaterialApp(
         title: 'ClassTrack',
         debugShowCheckedModeBanner: false,
@@ -154,10 +125,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     TeacherClassesPage(
       teacherId: 'teacher_maya',
       teacherName: 'Dr. Maya Chen',
+      showBottomNav: false,
     ),
     StudentClassesPage(
       studentId: 'student_alex',
       studentName: 'Alex Rivera',
+      showBottomNav: false,
     ),
   ];
 

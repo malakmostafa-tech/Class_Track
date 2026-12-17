@@ -12,6 +12,7 @@ import '../widgets/auth_primary_button.dart';
 import '../widgets/auth_snackbar.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/brand_logo.dart';
+import '../navigation/auth_role_navigator.dart';
 import 'register_page.dart';
 import 'reset_password_page.dart';
 
@@ -97,19 +98,34 @@ class _SignInPageState extends State<SignInPage> {
 
     final signIn = widget.signInUseCase ?? AppDependencies.signInWithEmail;
     try {
-      await signIn(
+      final user = await signIn(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
 
       if (!mounted) return;
+      if (user.role == null) {
+        setState(() => _isLoading = false);
+        AuthSnackBar.showError(
+          context,
+          'Your account role is missing or invalid. Please contact support.',
+        );
+        return;
+      }
+
       setState(() => _isLoading = false);
 
       AuthSnackBar.showSuccess(
         context,
-        'Signed in successfully as ${_emailController.text.trim()}!',
+        'Signed in successfully as ${user.effectiveName}!',
       );
-      widget.onSignInSuccess?.call();
+
+      if (widget.onSignInSuccess != null) {
+        widget.onSignInSuccess!.call();
+        return;
+      }
+
+      AuthRoleNavigator.navigateToClassesForUser(context, user);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
       _handleAuthFailure(failure);

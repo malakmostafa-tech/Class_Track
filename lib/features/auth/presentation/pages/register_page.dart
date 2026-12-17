@@ -13,6 +13,7 @@ import '../widgets/auth_primary_button.dart';
 import '../widgets/auth_role_selector.dart';
 import '../widgets/auth_snackbar.dart';
 import '../widgets/auth_text_field.dart';
+import '../navigation/auth_role_navigator.dart';
 
 /// Screen 02: Create Account / Registration screen for ClassTrack.
 ///
@@ -53,6 +54,7 @@ class _RegisterPageState extends State<RegisterPage> {
   String? _roleIdError;
   String? _universityError;
   String? _termsError;
+  String? _roleError;
 
   // Interaction trackers (don't show errors on initial load)
   bool _hasInteractedName = false;
@@ -97,6 +99,7 @@ class _RegisterPageState extends State<RegisterPage> {
     if (_selectedRole == newRole) return;
     setState(() {
       _selectedRole = newRole;
+      _roleError = null;
       // Clear role-specific validation error on role switch
       _roleIdError = null;
       _hasInteractedRoleId = false;
@@ -178,6 +181,7 @@ class _RegisterPageState extends State<RegisterPage> {
       );
       _universityError = AuthValidators.validateUniversity(_selectedUniversity);
       _termsError = AuthValidators.validateTermsAgreement(_acceptedTerms);
+      _roleError = AuthValidators.validateRole(_selectedRole);
     });
 
     return _fullNameError == null &&
@@ -186,7 +190,8 @@ class _RegisterPageState extends State<RegisterPage> {
         _confirmPasswordError == null &&
         _roleIdError == null &&
         _universityError == null &&
-        _termsError == null;
+        _termsError == null &&
+        _roleError == null;
   }
 
   Future<void> _handleRegister() async {
@@ -199,24 +204,36 @@ class _RegisterPageState extends State<RegisterPage> {
 
     final register = widget.registerUseCase ?? AppDependencies.registerWithEmail;
     try {
-      await register(
+      final user = await register(
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        displayName: _fullNameController.text.trim(),
+        name: _fullNameController.text.trim(),
+        role: _selectedRole,
       );
 
       if (!mounted) return;
+      if (user.role == null) {
+        setState(() => _isLoading = false);
+        AuthSnackBar.showError(
+          context,
+          'Unable to determine your account role. Please try again.',
+        );
+        return;
+      }
+
       setState(() => _isLoading = false);
 
       AuthSnackBar.showSuccess(
         context,
-        'Welcome, ${_fullNameController.text.trim()}! Account created.',
+        'Welcome, ${user.effectiveName}! Account created.',
       );
 
-      widget.onRegisterSuccess?.call();
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
+      if (widget.onRegisterSuccess != null) {
+        widget.onRegisterSuccess!.call();
+        return;
       }
+
+      AuthRoleNavigator.navigateToClassesForUser(context, user);
     } on AuthFailure catch (failure) {
       if (!mounted) return;
       _handleAuthFailure(failure);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:class_track/features/auth/domain/entities/auth_user.dart';
+import 'package:class_track/features/auth/domain/models/user_role.dart';
 import 'package:class_track/features/auth/domain/repositories/auth_repository.dart';
 import 'package:class_track/features/auth/domain/usecases/send_password_reset_email.dart';
 import 'package:class_track/features/auth/presentation/pages/reset_password_page.dart';
@@ -14,9 +15,10 @@ class _FakeResetAuthRepository implements AuthRepository {
   Future<AuthUser> registerWithEmailAndPassword({
     required String email,
     required String password,
-    String? displayName,
+    required String name,
+    required UserRole role,
   }) async {
-    return AuthUser(uid: 'uid-1', email: email, displayName: displayName);
+    return AuthUser(uid: 'uid-1', email: email, displayName: name, role: role);
   }
 
   @override

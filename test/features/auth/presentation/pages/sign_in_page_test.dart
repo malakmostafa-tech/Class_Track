@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:class_track/app/router/app_router.dart';
 import 'package:class_track/core/errors/auth_failure.dart';
 import 'package:class_track/features/auth/domain/entities/auth_user.dart';
+import 'package:class_track/features/auth/domain/models/user_role.dart';
 import 'package:class_track/features/auth/domain/repositories/auth_repository.dart';
 import 'package:class_track/features/auth/domain/usecases/sign_in_with_email.dart';
 import 'package:class_track/features/auth/presentation/pages/sign_in_page.dart';
 import 'package:class_track/features/auth/presentation/pages/register_page.dart';
 import 'package:class_track/features/auth/presentation/pages/reset_password_page.dart';
+import 'package:class_track/features/classes/classes.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   AuthFailure? failureToThrow;
+  UserRole? roleToReturn = UserRole.student;
+  String uidToReturn = 'uid-1';
+  String nameToReturn = 'Alex Rivera';
   Duration delay = const Duration(milliseconds: 50);
 
   @override
@@ -22,16 +29,22 @@ class _FakeAuthRepository implements AuthRepository {
   }) async {
     await Future.delayed(delay);
     if (failureToThrow != null) throw failureToThrow!;
-    return AuthUser(uid: 'uid-1', email: email);
+    return AuthUser(
+      uid: uidToReturn,
+      email: email,
+      displayName: nameToReturn,
+      role: roleToReturn,
+    );
   }
 
   @override
   Future<AuthUser> registerWithEmailAndPassword({
     required String email,
     required String password,
-    String? displayName,
+    required String name,
+    required UserRole role,
   }) async {
-    return AuthUser(uid: 'uid-1', email: email, displayName: displayName);
+    return AuthUser(uid: uidToReturn, email: email, displayName: name, role: role);
   }
 
   @override
@@ -46,20 +59,36 @@ void main() {
     VoidCallback? onSignInSuccess,
     bool showDemoAccounts = true,
     SignInWithEmail? signInUseCase,
+    bool withRouter = false,
   }) {
-    return MaterialApp(
-      home: SignInPage(
-        onSignInSuccess: onSignInSuccess,
-        showDemoAccounts: showDemoAccounts,
-        signInUseCase: signInUseCase,
+    final home = SignInPage(
+      onSignInSuccess: onSignInSuccess,
+      showDemoAccounts: showDemoAccounts,
+      signInUseCase: signInUseCase,
+    );
+
+    if (!withRouter) {
+      return MaterialApp(home: home);
+    }
+
+    final repo = ClassRepositoryImpl(
+      remoteDataSource: InMemoryClassRemoteDataSource(),
+    );
+    return BlocProvider<ClassesCubit>(
+      create: (_) => ClassesCubit(
+        createClassUseCase: CreateClassUseCase(repo),
+        getTeacherClassesUseCase: GetTeacherClassesUseCase(repo),
+        joinClassByCodeUseCase: JoinClassByCodeUseCase(repo),
+        checkStudentEnrollmentUseCase: CheckStudentEnrollmentUseCase(repo),
+      ),
+      child: MaterialApp(
+        home: home,
+        onGenerateRoute: (settings) => AppRouter.generateRoute(settings),
       ),
     );
   }
 
-  void setupDeviceSize(
-    WidgetTester tester, {
-    Size size = const Size(800, 1200),
-  }) {
+  void setupDeviceSize(WidgetTester tester, {Size size = const Size(800, 1200)}) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -67,45 +96,35 @@ void main() {
   }
 
   group('SignInPage Widget Tests', () {
-    testWidgets(
-      'renders all essential elements for redesigned modern login screen',
-      (WidgetTester tester) async {
-        setupDeviceSize(tester);
-        await tester.pumpWidget(buildTestWidget());
+    testWidgets('renders all essential elements for redesigned modern login screen', (
+      WidgetTester tester,
+    ) async {
+      setupDeviceSize(tester);
+      await tester.pumpWidget(buildTestWidget());
 
-        // Brand and Header
-        expect(find.text('ClassTrack'), findsOneWidget);
-        expect(find.text('Welcome back'), findsOneWidget);
-        expect(find.text('Sign in to continue to ClassTrack'), findsOneWidget);
+      expect(find.text('ClassTrack'), findsOneWidget);
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text('Sign in to continue to ClassTrack'), findsOneWidget);
 
-        // Input labels
-        expect(find.text('Email'), findsOneWidget);
-        expect(find.text('Password'), findsOneWidget);
-        expect(find.text('Forgot password?'), findsOneWidget);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Forgot password?'), findsOneWidget);
 
-        // Primary Action
-        expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(
+        find.text('Your role is identified automatically after sign in.'),
+        findsOneWidget,
+      );
 
-        // Helper Text
-        expect(
-          find.text('Your role is identified automatically after sign in.'),
-          findsOneWidget,
-        );
-
-        // Demo accounts
-        expect(find.text('Demo accounts: '), findsOneWidget);
-        expect(find.text('Student'), findsOneWidget);
-        expect(find.text('Teacher'), findsOneWidget);
-
-        // Footer
-        expect(find.text('Create account'), findsOneWidget);
-      },
-    );
+      expect(find.text('Demo accounts: '), findsOneWidget);
+      expect(find.text('Student'), findsOneWidget);
+      expect(find.text('Teacher'), findsOneWidget);
+      expect(find.text('Create account'), findsOneWidget);
+    });
 
     testWidgets('renders cleanly without overflow on short mobile screen', (
       WidgetTester tester,
     ) async {
-      // Small device: 360 x 640 (standard compact Android / small phone)
       setupDeviceSize(tester, size: const Size(360, 640));
       await tester.pumpWidget(buildTestWidget());
 
@@ -192,20 +211,103 @@ void main() {
         ),
       );
 
-      // Tap Quick Fill Student button
       await tester.tap(find.text('Student'));
       await tester.pumpAndSettle();
 
-      // Tap Sign In
       await tester.tap(find.text('Sign In'));
-      await tester.pump(); // Start loading
+      await tester.pump();
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      await tester.pump(const Duration(milliseconds: 100)); // Finish delay
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
       expect(successCalled, isTrue);
+    });
+
+    testWidgets('navigates teacher to TeacherClassesPage and clears auth stack', (
+      WidgetTester tester,
+    ) async {
+      setupDeviceSize(tester);
+      final fakeRepo = _FakeAuthRepository()
+        ..roleToReturn = UserRole.teacher
+        ..uidToReturn = 'teacher-123'
+        ..nameToReturn = 'Dr. Maya Chen';
+
+      await tester.pumpWidget(
+        buildTestWidget(
+          withRouter: true,
+          signInUseCase: SignInWithEmail(fakeRepo),
+        ),
+      );
+
+      await tester.tap(find.text('Student'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TeacherClassesPage), findsOneWidget);
+      expect(find.byType(SignInPage), findsNothing);
+      expect(
+        tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+        isFalse,
+      );
+    });
+
+    testWidgets('navigates student to StudentClassesPage and clears auth stack', (
+      WidgetTester tester,
+    ) async {
+      setupDeviceSize(tester);
+      final fakeRepo = _FakeAuthRepository()
+        ..roleToReturn = UserRole.student
+        ..uidToReturn = 'student-456'
+        ..nameToReturn = 'Alex Rivera';
+
+      await tester.pumpWidget(
+        buildTestWidget(
+          withRouter: true,
+          signInUseCase: SignInWithEmail(fakeRepo),
+        ),
+      );
+
+      await tester.tap(find.text('Teacher'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StudentClassesPage), findsOneWidget);
+      expect(find.byType(SignInPage), findsNothing);
+      expect(
+        tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+        isFalse,
+      );
+    });
+
+    testWidgets('does not navigate when resolved role is missing', (
+      WidgetTester tester,
+    ) async {
+      setupDeviceSize(tester);
+      final fakeRepo = _FakeAuthRepository()..roleToReturn = null;
+
+      await tester.pumpWidget(
+        buildTestWidget(
+          withRouter: true,
+          signInUseCase: SignInWithEmail(fakeRepo),
+        ),
+      );
+
+      await tester.tap(find.text('Student'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SignInPage), findsOneWidget);
+      expect(find.byType(TeacherClassesPage), findsNothing);
+      expect(find.byType(StudentClassesPage), findsNothing);
+      expect(
+        find.text('Your account role is missing or invalid. Please contact support.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows email and password AuthFailure messages', (

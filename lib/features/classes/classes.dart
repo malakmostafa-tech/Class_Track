@@ -17,6 +17,7 @@ export 'domain/usecases/check_student_enrollment_usecase.dart';
 // Data Layer Exports
 export 'data/models/class_model.dart';
 export 'data/datasources/class_remote_data_source.dart';
+export 'data/datasources/firestore_class_remote_data_source.dart';
 export 'data/repositories/class_repository_impl.dart';
 
 // Presentation Layer Exports (State Management & UI)

@@ -154,7 +154,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AuthHeader(
-                    categoryTag: '',
+                    categoryTag: '03 / SHARED',
                     title: 'Reset your password',
                     onBack: _isLoading
                         ? null
@@ -164,20 +164,16 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
                   // Key icon avatar
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 56,
+                    height: 56,
                     decoration: BoxDecoration(
                       color: AppColors.blueLight,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppColors.blueBorder,
-                        width: 1.5,
-                      ),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Icon(
                       Icons.key_rounded,
                       color: AppColors.brandBlue,
-                      size: 24,
+                      size: 26,
                     ),
                   ),
                   const SizedBox(height: 20),

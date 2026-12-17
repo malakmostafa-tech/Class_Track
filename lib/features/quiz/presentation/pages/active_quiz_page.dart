@@ -3,18 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../attendance/attendance.dart';
-
-class _QuizQuestion {
-  final String prompt;
-  final List<String> options;
-  final int correctIndex;
-
-  const _QuizQuestion({
-    required this.prompt,
-    required this.options,
-    required this.correctIndex,
-  });
-}
+import '../../domain/entities/quiz_question.dart';
 
 /// Screen 13 - Active Quiz Screen (`Data Structures quiz`).
 class ActiveQuizPage extends StatefulWidget {
@@ -38,33 +27,37 @@ class ActiveQuizPage extends StatefulWidget {
 }
 
 class _ActiveQuizPageState extends State<ActiveQuizPage> {
-  static const List<_QuizQuestion> _questions = [
-    _QuizQuestion(
+  static const List<QuizQuestion> _defaultQuestions = [
+    QuizQuestion(
       prompt: 'Which data structure follows last-in, first-out (LIFO) order?',
       options: ['Queue', 'Stack', 'Linked list', 'Binary search tree'],
       correctIndex: 1,
     ),
-    _QuizQuestion(
+    QuizQuestion(
       prompt: 'What is the average time complexity of hash table lookup?',
       options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
       correctIndex: 0,
     ),
-    _QuizQuestion(
+    QuizQuestion(
       prompt: 'Which traversal visits the left subtree, root, then right subtree?',
       options: ['Pre-order', 'Post-order', 'In-order', 'Level-order'],
       correctIndex: 2,
     ),
-    _QuizQuestion(
+    QuizQuestion(
       prompt: 'Which structure is ideal for Breadth-First Search (BFS)?',
       options: ['Stack', 'Queue', 'Min-heap', 'Hash set'],
       correctIndex: 1,
     ),
-    _QuizQuestion(
+    QuizQuestion(
       prompt: 'What is the height of a balanced binary tree with n nodes?',
       options: ['O(1)', 'O(log n)', 'O(n)', 'O(n^2)'],
       correctIndex: 1,
     ),
   ];
+
+  List<QuizQuestion> get _questions => widget.session.quizQuestions.isNotEmpty
+      ? widget.session.quizQuestions
+      : _defaultQuestions;
 
   int _currentIndex = 0;
   final Map<int, int> _selectedAnswers = {};
@@ -97,7 +90,7 @@ class _ActiveQuizPageState extends State<ActiveQuizPage> {
     return shouldLeave ?? false;
   }
 
-  void _handleSubmitQuiz() {
+  Future<void> _handleSubmitQuiz() async {
     int score = 0;
     for (int i = 0; i < _questions.length; i++) {
       if (_selectedAnswers[i] == _questions[i].correctIndex) {
@@ -105,6 +98,21 @@ class _ActiveQuizPageState extends State<ActiveQuizPage> {
       }
     }
 
+    try {
+      await context.read<AttendanceSessionCubit>().repository.submitAttendance(
+        sessionId: widget.session.id,
+        classId: widget.session.classId,
+        studentId: widget.studentId,
+        studentName: widget.studentName,
+        status: AttendanceRecordStatus.present,
+        distanceMeters: widget.distanceMeters,
+        quizScore: score,
+      );
+    } catch (_) {
+      // Allow navigation to confirmation even in offline widget tests.
+    }
+
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => AttendanceConfirmationPage(

@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/status_pill.dart';
 import '../../domain/entities/class_entity.dart';
 
 /// Reusable class card widget matching the Figma design specifications.
 class ClassCard extends StatelessWidget {
   final ClassEntity classEntity;
   final VoidCallback? onTap;
+  final String? liveStatusLabel;
 
   const ClassCard({
     super.key,
     required this.classEntity,
     this.onTap,
+    this.liveStatusLabel,
   });
 
   @override
@@ -31,7 +34,7 @@ class ClassCard extends StatelessWidget {
         border: Border.all(color: AppColors.borderLight, width: 1),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryNavy.withValues(alpha: 0.04),
+            color: AppColors.primaryNavy.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -47,7 +50,7 @@ class ClassCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Row 1: Course Code & Name + Active Status Badge
+                // Row 1: Course Code & Name + Live or Active Status Badge
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -62,27 +65,40 @@ class ClassCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    _StatusBadge(isActive: classEntity.isActive),
+                    if (liveStatusLabel != null)
+                      StatusPill.success(label: liveStatusLabel!)
+                    else
+                      _StatusBadge(isActive: classEntity.isActive),
                   ],
                 ),
                 const SizedBox(height: 10),
 
-                // Row 2: Term & Student Count Badge
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.blueLight,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.blueBorder, width: 0.8),
-                  ),
-                  child: Text(
-                    '$termText • $countText',
-                    style: const TextStyle(
-                      color: AppColors.brandBlue,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                // Row 2: Term & Student Count Badge + trailing chevron
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.blueLight,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.blueBorder, width: 0.8),
+                      ),
+                      child: Text(
+                        '$termText • $countText',
+                        style: const TextStyle(
+                          color: AppColors.brandBlue,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
+                    const Spacer(),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
+                  ],
                 ),
 
                 // Row 3: Schedule & Room (if available)

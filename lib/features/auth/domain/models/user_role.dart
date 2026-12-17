@@ -6,6 +6,19 @@ enum UserRole {
   bool get isStudent => this == UserRole.student;
   bool get isTeacher => this == UserRole.teacher;
 
+  /// Lowercase serialized representation stored in Cloud Firestore.
+  String get value => name;
+
+  /// Parses a persisted role string strictly, returning `null` if invalid or missing.
+  static UserRole? tryFromString(String? rawRole) {
+    if (rawRole == null) return null;
+    return switch (rawRole.trim().toLowerCase()) {
+      'student' => UserRole.student,
+      'teacher' => UserRole.teacher,
+      _ => null,
+    };
+  }
+
   String get displayName => switch (this) {
     UserRole.student => 'Student',
     UserRole.teacher => 'Teacher',

@@ -63,6 +63,14 @@ abstract final class AuthValidators {
     return null;
   }
 
+  /// Validates role selection.
+  static String? validateRole(UserRole? role) {
+    if (role == null) {
+      return 'Please select your role.';
+    }
+    return null;
+  }
+
   /// Validates role-specific ID (Student ID or Teacher/Staff ID).
   static String? validateRoleId(String? value, UserRole role) {
     if (value == null || value.trim().isEmpty) {
