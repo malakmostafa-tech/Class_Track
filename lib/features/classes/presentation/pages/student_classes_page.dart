@@ -7,7 +7,7 @@ import '../bloc/classes_cubit.dart';
 import '../bloc/classes_state.dart';
 import '../widgets/class_card.dart';
 import '../widgets/join_class_dialog.dart';
-import 'class_details_page.dart';
+import 'student_class_details_page.dart';
 
 /// Student's classes page displaying all enrolled courses and a join code action.
 class StudentClassesPage extends StatefulWidget {
@@ -195,7 +195,11 @@ class _StudentClassesPageState extends State<StudentClassesPage> {
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (_) => ClassDetailsPage(classEntity: classItem),
+                                  builder: (_) => StudentClassDetailsPage(
+                                    classEntity: classItem,
+                                    studentId: widget.studentId,
+                                    studentName: widget.studentName,
+                                  ),
                                 ),
                               );
                             },

@@ -87,14 +87,15 @@ class _CreateClassDialogState extends State<CreateClassDialog> {
               children: [
                 // Header
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Create new class',
-                      style: TextStyle(
-                        color: AppColors.primaryNavy,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
+                    const Expanded(
+                      child: Text(
+                        'Create new class',
+                        style: TextStyle(
+                          color: AppColors.primaryNavy,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     IconButton(
