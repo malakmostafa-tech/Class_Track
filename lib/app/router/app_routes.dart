@@ -31,6 +31,8 @@ abstract final class AppRoutes {
   // Classes Feature
   // ==========================================
   static const String classes = '/classes';
+  static const String teacherClasses = '/teacher-classes';
+  static const String studentClasses = '/student-classes';
   static const String classDetails = '/class-details';
   static const String createClass = '/create-class';
   static const String editClass = '/edit-class';
@@ -42,6 +44,12 @@ abstract final class AppRoutes {
   static const String takeAttendance = '/take-attendance';
   static const String attendanceScanner = '/attendance-scanner';
   static const String attendanceDetails = '/attendance-details';
+
+  // ==========================================
+  // Live Session Feature
+  // ==========================================
+  static const String startSession = '/start-session';
+  static const String liveSession = '/live-session';
 
   // ==========================================
   // Quiz Feature

@@ -86,20 +86,18 @@ class AttendanceThemeColors extends ThemeExtension<AttendanceThemeColors> {
       present: Color.lerp(present, other.present, t) ?? present,
       presentContainer:
           Color.lerp(presentContainer, other.presentContainer, t) ??
-              presentContainer,
+          presentContainer,
       absent: Color.lerp(absent, other.absent, t) ?? absent,
       absentContainer:
           Color.lerp(absentContainer, other.absentContainer, t) ??
-              absentContainer,
-      lateStatus:
-          Color.lerp(lateStatus, other.lateStatus, t) ?? lateStatus,
+          absentContainer,
+      lateStatus: Color.lerp(lateStatus, other.lateStatus, t) ?? lateStatus,
       lateContainer:
-          Color.lerp(lateContainer, other.lateContainer, t) ??
-              lateContainer,
+          Color.lerp(lateContainer, other.lateContainer, t) ?? lateContainer,
       excused: Color.lerp(excused, other.excused, t) ?? excused,
       excusedContainer:
           Color.lerp(excusedContainer, other.excusedContainer, t) ??
-              excusedContainer,
+          excusedContainer,
     );
   }
 }
