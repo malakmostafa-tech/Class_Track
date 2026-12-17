@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/student_bottom_nav_bar.dart';
 import '../../domain/entities/class_entity.dart';
 import '../bloc/classes_cubit.dart';
 import '../bloc/classes_state.dart';
@@ -13,12 +14,14 @@ class StudentClassesPage extends StatefulWidget {
   final String studentId;
   final String studentName;
   final List<ClassEntity> initialClasses;
+  final bool showBottomNav;
 
   const StudentClassesPage({
     super.key,
     required this.studentId,
     this.studentName = 'Student',
     this.initialClasses = const [],
+    this.showBottomNav = true,
   });
 
   @override
@@ -130,6 +133,13 @@ class _StudentClassesPageState extends State<StudentClassesPage> {
           ),
         ],
       ),
+      bottomNavigationBar: widget.showBottomNav
+          ? StudentBottomNavBar(
+              currentIndex: 1,
+              studentId: widget.studentId,
+              studentName: widget.studentName,
+            )
+          : null,
       body: BlocConsumer<ClassesCubit, ClassesState>(
         listener: (context, state) {
           if (state is ClassJoinedSuccess) {

@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../features/attendance/attendance.dart';
 import '../../features/auth/auth.dart';
+import '../../features/classes/classes.dart';
+import '../../features/dashboard/dashboard.dart';
 import '../../features/intro/intro.dart';
+import '../../features/profile/profile.dart';
+import '../di/app_dependencies.dart';
 import 'app_routes.dart';
 
 /// Central route generator for the ClassTrack application.
@@ -13,8 +18,18 @@ final class AppRouter {
 
   /// Main route generator passed to [MaterialApp.onGenerateRoute].
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    return generateRoute(settings);
+  }
+
+  /// Route generator with optional [signedInUser] override for testing role guards.
+  static Route<dynamic> generateRoute(
+    RouteSettings settings, {
+    AuthUser? signedInUser,
+  }) {
     // Arguments passed during navigation via Navigator.pushNamed(context, route, arguments: ...)
     final Object? arguments = settings.arguments;
+    AuthUser? resolveSignedInUser() =>
+        signedInUser ?? AppDependencies.authRepository.currentUser;
 
     switch (settings.name) {
       // ==========================================
@@ -22,16 +37,10 @@ final class AppRouter {
       // ==========================================
       case AppRoutes.initial:
       case AppRoutes.splash:
-        return _buildRoute(
-          const SplashPage(),
-          settings: settings,
-        );
+        return _buildRoute(const SplashPage(), settings: settings);
 
       case AppRoutes.intro:
-        return _buildFadeRoute(
-          const IntroPage(),
-          settings: settings,
-        );
+        return _buildFadeRoute(const IntroPage(), settings: settings);
 
       // ==========================================
       // Auth Feature
@@ -55,7 +64,8 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'OTP Verification',
             routeName: AppRoutes.otpVerification,
-            featurePath: 'lib/features/auth/presentation/pages/otp_verification_page.dart',
+            featurePath:
+                'lib/features/auth/presentation/pages/otp_verification_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -65,47 +75,100 @@ final class AppRouter {
       // Dashboard Feature
       // ==========================================
       case AppRoutes.dashboard:
-        return _buildRoute(
-          const _PlaceholderPage(
-            title: 'Dashboard',
-            routeName: AppRoutes.dashboard,
-            featurePath:
-                'lib/features/dashboard/presentation/pages/dashboard_page.dart',
-          ),
+        final activeUser = resolveSignedInUser();
+        final candidate = arguments is AuthUser ? arguments : activeUser;
+        if (candidate?.role == UserRole.student) {
+          return _buildRoute(
+            StudentDashboardPage(
+              studentId: candidate!.uid,
+              studentName: candidate.effectiveName,
+            ),
+            settings: settings,
+          );
+        }
+        return _buildProtectedClassesRoute(
           settings: settings,
+          expectedRole: UserRole.teacher,
+          arguments: arguments,
+          signedInUser: activeUser,
+          builder: (user) => TeacherDashboardPage(
+            teacherId: user.uid,
+            teacherName: user.effectiveName,
+          ),
         );
 
       // ==========================================
       // Classes Feature
       // ==========================================
       case AppRoutes.classes:
-        return _buildRoute(
-          const _PlaceholderPage(
-            title: 'Classes',
-            routeName: AppRoutes.classes,
-            featurePath:
-                'lib/features/classes/presentation/pages/classes_page.dart',
-          ),
+        final activeUser = resolveSignedInUser();
+        final candidate = arguments is AuthUser ? arguments : activeUser;
+        if (candidate?.role == UserRole.teacher) {
+          return _buildProtectedClassesRoute(
+            settings: settings,
+            expectedRole: UserRole.teacher,
+            arguments: candidate,
+            signedInUser: activeUser,
+            builder: (user) => TeacherClassesPage(
+              teacherId: user.uid,
+              teacherName: user.effectiveName,
+            ),
+          );
+        }
+        if (candidate?.role == UserRole.student) {
+          return _buildProtectedClassesRoute(
+            settings: settings,
+            expectedRole: UserRole.student,
+            arguments: candidate,
+            signedInUser: activeUser,
+            builder: (user) => StudentClassesPage(
+              studentId: user.uid,
+              studentName: user.effectiveName,
+            ),
+          );
+        }
+        return _unauthorizedRoleRoute(settings);
+
+      case AppRoutes.teacherClasses:
+        return _buildProtectedClassesRoute(
           settings: settings,
+          expectedRole: UserRole.teacher,
+          arguments: arguments,
+          signedInUser: resolveSignedInUser(),
+          builder: (user) => TeacherClassesPage(
+            teacherId: user.uid,
+            teacherName: user.effectiveName,
+          ),
+        );
+
+      case AppRoutes.studentClasses:
+        return _buildProtectedClassesRoute(
+          settings: settings,
+          expectedRole: UserRole.student,
+          arguments: arguments,
+          signedInUser: resolveSignedInUser(),
+          builder: (user) => StudentClassesPage(
+            studentId: user.uid,
+            studentName: user.effectiveName,
+          ),
         );
 
       case AppRoutes.classDetails:
-        return _buildRoute(
-          _PlaceholderPage(
-            title: 'Class Details',
-            routeName: AppRoutes.classDetails,
-            featurePath: 'lib/features/classes/presentation/pages/class_details_page.dart',
-            arguments: arguments,
-          ),
-          settings: settings,
-        );
+        if (arguments is ClassEntity) {
+          return _buildRoute(
+            ClassDetailsPage(classEntity: arguments),
+            settings: settings,
+          );
+        }
+        return _errorRoute(settings);
 
       case AppRoutes.createClass:
         return _buildRoute(
           const _PlaceholderPage(
             title: 'Create Class',
             routeName: AppRoutes.createClass,
-            featurePath: 'lib/features/classes/presentation/pages/create_class_page.dart',
+            featurePath:
+                'lib/features/classes/presentation/pages/create_class_page.dart',
           ),
           settings: settings,
         );
@@ -126,24 +189,44 @@ final class AppRouter {
       // Attendance Feature
       // ==========================================
       case AppRoutes.attendance:
+        final activeUser = resolveSignedInUser();
+        final candidate = arguments is AuthUser ? arguments : activeUser;
         return _buildRoute(
-          const _PlaceholderPage(
-            title: 'Attendance',
-            routeName: AppRoutes.attendance,
-            featurePath: 'lib/features/attendance/presentation/pages/attendance_page.dart',
+          StudentAttendancePage(
+            studentId: candidate?.uid ?? 'std_01',
+            studentName: candidate?.effectiveName ?? 'Alex Rivera',
           ),
           settings: settings,
         );
 
       case AppRoutes.takeAttendance:
-        return _buildRoute(
-          _PlaceholderPage(
-            title: 'Take Attendance',
-            routeName: AppRoutes.takeAttendance,
-            featurePath: 'lib/features/attendance/presentation/pages/take_attendance_page.dart',
-            arguments: arguments,
-          ),
+      case AppRoutes.startSession:
+        if (arguments is ClassEntity) {
+          final activeUser = resolveSignedInUser();
+          if (activeUser != null && activeUser.role != UserRole.teacher) {
+            return _unauthorizedRoleRoute(
+              settings,
+              expectedRole: UserRole.teacher,
+            );
+          }
+          return _buildRoute(
+            StartSessionPage(
+              teacherId: arguments.teacherId,
+              teacherName: arguments.teacherName,
+              initialClass: arguments,
+            ),
+            settings: settings,
+          );
+        }
+        return _buildProtectedClassesRoute(
           settings: settings,
+          expectedRole: UserRole.teacher,
+          arguments: arguments,
+          signedInUser: resolveSignedInUser(),
+          builder: (user) => StartSessionPage(
+            teacherId: user.uid,
+            teacherName: user.effectiveName,
+          ),
         );
 
       case AppRoutes.attendanceScanner:
@@ -151,20 +234,50 @@ final class AppRouter {
           const _PlaceholderPage(
             title: 'QR Attendance Scanner',
             routeName: AppRoutes.attendanceScanner,
-            featurePath: 'lib/features/attendance/presentation/pages/attendance_scanner_page.dart',
+            featurePath:
+                'lib/features/attendance/presentation/pages/attendance_scanner_page.dart',
           ),
           settings: settings,
         );
 
       case AppRoutes.attendanceDetails:
-        return _buildRoute(
-          _PlaceholderPage(
-            title: 'Attendance Details',
-            routeName: AppRoutes.attendanceDetails,
-            featurePath: 'lib/features/attendance/presentation/pages/attendance_details_page.dart',
-            arguments: arguments,
-          ),
+      case AppRoutes.liveSession:
+        final activeUser = resolveSignedInUser();
+        if (activeUser != null && activeUser.role != UserRole.teacher) {
+          return _unauthorizedRoleRoute(
+            settings,
+            expectedRole: UserRole.teacher,
+          );
+        }
+        if (arguments is AttendanceSession) {
+          return _buildRoute(
+            LiveSessionPage(
+              sessionId: arguments.id,
+              initialSession: arguments,
+              teacherId: arguments.teacherId,
+              teacherName: arguments.teacherName,
+            ),
+            settings: settings,
+          );
+        }
+        if (arguments is ClassEntity) {
+          return _buildRoute(
+            LiveSessionPage(
+              teacherId: arguments.teacherId,
+              teacherName: arguments.teacherName,
+            ),
+            settings: settings,
+          );
+        }
+        return _buildProtectedClassesRoute(
           settings: settings,
+          expectedRole: UserRole.teacher,
+          arguments: arguments,
+          signedInUser: activeUser,
+          builder: (user) => LiveSessionPage(
+            teacherId: user.uid,
+            teacherName: user.effectiveName,
+          ),
         );
 
       // ==========================================
@@ -236,7 +349,8 @@ final class AppRouter {
           const _PlaceholderPage(
             title: 'Enrollments',
             routeName: AppRoutes.enrollments,
-            featurePath: 'lib/features/enrollments/presentation/pages/enrollments_page.dart',
+            featurePath:
+                'lib/features/enrollments/presentation/pages/enrollments_page.dart',
           ),
           settings: settings,
         );
@@ -246,7 +360,8 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Enroll Student',
             routeName: AppRoutes.enrollStudent,
-            featurePath: 'lib/features/enrollments/presentation/pages/enroll_student_page.dart',
+            featurePath:
+                'lib/features/enrollments/presentation/pages/enroll_student_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -256,13 +371,15 @@ final class AppRouter {
       // Session History Feature
       // ==========================================
       case AppRoutes.sessionHistory:
-        return _buildRoute(
-          const _PlaceholderPage(
-            title: 'Session History',
-            routeName: AppRoutes.sessionHistory,
-            featurePath: 'lib/features/session_history/presentation/pages/session_history_page.dart',
-          ),
+        return _buildProtectedClassesRoute(
           settings: settings,
+          expectedRole: UserRole.teacher,
+          arguments: arguments,
+          signedInUser: resolveSignedInUser(),
+          builder: (user) => SessionHistoryPage(
+            teacherId: user.uid,
+            teacherName: user.effectiveName,
+          ),
         );
 
       case AppRoutes.sessionDetails:
@@ -270,7 +387,8 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Session Details',
             routeName: AppRoutes.sessionDetails,
-            featurePath: 'lib/features/session_history/presentation/pages/session_details_page.dart',
+            featurePath:
+                'lib/features/session_history/presentation/pages/session_details_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -280,6 +398,19 @@ final class AppRouter {
       // Profile Feature
       // ==========================================
       case AppRoutes.profile:
+        final activeUser = resolveSignedInUser();
+        final candidate = arguments is AuthUser ? arguments : activeUser;
+        if (candidate != null) {
+          return _buildRoute(
+            SharedProfilePage(
+              userId: candidate.uid,
+              userName: candidate.effectiveName,
+              email: candidate.email ?? '',
+              role: candidate.role ?? UserRole.student,
+            ),
+            settings: settings,
+          );
+        }
         return _buildRoute(
           const _PlaceholderPage(
             title: 'Profile',
@@ -295,7 +426,8 @@ final class AppRouter {
           _PlaceholderPage(
             title: 'Edit Profile',
             routeName: AppRoutes.editProfile,
-            featurePath: 'lib/features/profile/presentation/pages/edit_profile_page.dart',
+            featurePath:
+                'lib/features/profile/presentation/pages/edit_profile_page.dart',
             arguments: arguments,
           ),
           settings: settings,
@@ -328,6 +460,93 @@ final class AppRouter {
     return MaterialPageRoute<dynamic>(builder: (_) => page, settings: settings);
   }
 
+  /// Guards role-specific Classes pages against unauthenticated or mismatched-role access.
+  static Route<dynamic> _buildProtectedClassesRoute({
+    required RouteSettings settings,
+    required UserRole expectedRole,
+    required Object? arguments,
+    required AuthUser? signedInUser,
+    required Widget Function(AuthUser user) builder,
+  }) {
+    final AuthUser? targetUser = arguments is AuthUser
+        ? arguments
+        : signedInUser;
+    if (targetUser == null || targetUser.role != expectedRole) {
+      return _unauthorizedRoleRoute(settings, expectedRole: expectedRole);
+    }
+
+    if (signedInUser != null) {
+      final hasMatchingUid = signedInUser.uid == targetUser.uid;
+      final hasCompatibleRole =
+          signedInUser.role == null || signedInUser.role == expectedRole;
+      if (!hasMatchingUid || !hasCompatibleRole) {
+        return _unauthorizedRoleRoute(settings, expectedRole: expectedRole);
+      }
+    }
+
+    return _buildRoute(builder(targetUser), settings: settings);
+  }
+
+  /// Builds an access-denied route when a user attempts to open a restricted role page.
+  static Route<dynamic> _unauthorizedRoleRoute(
+    RouteSettings settings, {
+    UserRole? expectedRole,
+  }) {
+    final roleMessage = expectedRole == null
+        ? 'You do not have permission to view this page.'
+        : 'Only ${expectedRole.displayName} accounts can access this page.';
+
+    return MaterialPageRoute<dynamic>(
+      settings: settings,
+      builder: (context) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Access Denied'), centerTitle: true),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.lock_outline_rounded,
+                    color: Colors.redAccent,
+                    size: 72,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Unauthorized Access',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    roleMessage,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: () {
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        Navigator.of(context).pushNamedAndRemoveUntil(
+                          AppRoutes.login,
+                          (_) => false,
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// Helper to build a smooth fade transition route.
   static Route<dynamic> _buildFadeRoute(
     Widget page, {
@@ -341,10 +560,7 @@ final class AppRouter {
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeInOut,
-          ),
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeInOut),
           child: child,
         );
       },
@@ -389,8 +605,9 @@ final class AppRouter {
                       if (Navigator.of(context).canPop()) {
                         Navigator.of(context).pop();
                       } else {
-                        Navigator.of(context)
-                            .pushReplacementNamed(AppRoutes.initial);
+                        Navigator.of(
+                          context,
+                        ).pushReplacementNamed(AppRoutes.initial);
                       }
                     },
                     icon: const Icon(Icons.arrow_back),
