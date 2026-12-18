@@ -91,6 +91,19 @@ class _ActiveQuizPageState extends State<ActiveQuizPage> {
   }
 
   Future<void> _handleSubmitQuiz() async {
+    if (_answeredCount < _questions.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Please answer all ${_questions.length} questions before submitting ($_answeredCount/${_questions.length} answered).',
+          ),
+          backgroundColor: AppColors.errorRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     int score = 0;
     for (int i = 0; i < _questions.length; i++) {
       if (_selectedAnswers[i] == _questions[i].correctIndex) {

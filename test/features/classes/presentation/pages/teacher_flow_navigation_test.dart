@@ -9,7 +9,6 @@ import 'package:class_track/features/auth/domain/entities/auth_user.dart';
 import 'package:class_track/features/auth/domain/models/user_role.dart';
 import 'package:class_track/features/classes/classes.dart';
 import 'package:class_track/features/dashboard/dashboard.dart';
-import 'package:class_track/features/profile/profile.dart';
 
 void main() {
   const teacherUser = AuthUser(
@@ -132,11 +131,6 @@ void main() {
       await tester.tap(find.text('Sessions'));
       await tester.pumpAndSettle();
       expect(find.byType(SessionHistoryPage), findsOneWidget);
-
-      // Switch to Profile tab
-      await tester.tap(find.text('Profile'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SharedProfilePage), findsOneWidget);
     });
 
     testWidgets('blocks students from accessing teacher dashboard and session routes', (

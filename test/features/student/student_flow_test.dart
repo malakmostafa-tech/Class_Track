@@ -208,13 +208,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('1 of 5 answered'), findsOneWidget);
 
+      // Submitting with fewer than 5 answers should be blocked
+      await tester.ensureVisible(find.text('Submit quiz'));
+      await tester.tap(find.text('Submit quiz'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActiveQuizPage), findsOneWidget);
+      expect(
+        find.textContaining('Please answer all 5 questions'),
+        findsOneWidget,
+      );
+
+      // Answer remaining 4 questions
+      final nextAnswers = ['A. O(1)', 'C. In-order', 'B. Queue', 'B. O(log n)'];
+      for (final ans in nextAnswers) {
+        await tester.ensureVisible(find.text('Next question'));
+        await tester.tap(find.text('Next question'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(ans));
+        await tester.pumpAndSettle();
+      }
+
       await tester.ensureVisible(find.text('Submit quiz'));
       await tester.tap(find.text('Submit quiz'));
       await tester.pumpAndSettle();
 
       expect(find.byType(AttendanceConfirmationPage), findsOneWidget);
       expect(find.text("You're all checked in."), findsOneWidget);
-      expect(find.text('1 / 5'), findsOneWidget);
+      expect(find.text('5 / 5'), findsOneWidget);
     });
 
     testWidgets('Screen 15 SharedProfilePage renders Student and Teacher profiles cleanly', (
