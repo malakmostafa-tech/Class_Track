@@ -89,8 +89,8 @@ class FirestoreAttendanceRemoteDataSource
       'mode': params.mode == AttendanceMode.locationPunchIn ? 'punch_in' : 'quiz',
       'radiusMeters': params.allowedRadiusMeters,
       'durationSeconds': params.durationSeconds,
-      'teacherLat': 0.0,
-      'teacherLng': 0.0,
+      'teacherLat': params.teacherLat,
+      'teacherLng': params.teacherLng,
       'status': 'active',
       'startTime': Timestamp.fromDate(now),
       'endTime': Timestamp.fromDate(endsAt),
@@ -114,6 +114,8 @@ class FirestoreAttendanceRemoteDataSource
       endsAt: endsAt,
       totalEnrolledCount: target.studentCount,
       gpsAccuracyMeters: params.gpsAccuracyMeters,
+      teacherLat: params.teacherLat,
+      teacherLng: params.teacherLng,
       isActive: true,
       quizQuestions: params.quizQuestions,
     );
@@ -222,6 +224,8 @@ class FirestoreAttendanceRemoteDataSource
       totalEnrolledCount:
           (data['totalEnrolledCount'] as num?)?.toInt() ?? records.length,
       gpsAccuracyMeters: (data['gpsAccuracyMeters'] as num?)?.toInt() ?? 6,
+      teacherLat: (data['teacherLat'] as num?)?.toDouble() ?? 0.0,
+      teacherLng: (data['teacherLng'] as num?)?.toDouble() ?? 0.0,
       isActive: (data['status'] ?? 'active').toString() == 'active',
       studentRecords: records,
       quizQuestions: questions,

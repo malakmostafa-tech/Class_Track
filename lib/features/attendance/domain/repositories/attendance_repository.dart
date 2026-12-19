@@ -11,6 +11,8 @@ class StartSessionParams {
   final int allowedRadiusMeters;
   final int durationSeconds;
   final int gpsAccuracyMeters;
+  final double teacherLat;
+  final double teacherLng;
   final List<QuizQuestion> quizQuestions;
 
   const StartSessionParams({
@@ -19,6 +21,8 @@ class StartSessionParams {
     this.allowedRadiusMeters = 50,
     this.durationSeconds = 120,
     this.gpsAccuracyMeters = 6,
+    this.teacherLat = 0.0,
+    this.teacherLng = 0.0,
     this.quizQuestions = const [],
   });
 }
