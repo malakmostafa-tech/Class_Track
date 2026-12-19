@@ -254,6 +254,8 @@ class InMemoryAttendanceRemoteDataSource
       endsAt: endsAt,
       totalEnrolledCount: targetClass.studentCount,
       gpsAccuracyMeters: params.gpsAccuracyMeters,
+      teacherLat: params.teacherLat,
+      teacherLng: params.teacherLng,
       isActive: true,
       studentRecords: initialRecords,
       quizQuestions: params.quizQuestions,

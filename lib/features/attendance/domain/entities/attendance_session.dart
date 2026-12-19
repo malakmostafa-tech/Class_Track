@@ -20,6 +20,8 @@ class AttendanceSession {
   final int totalEnrolledCount;
   final int quizQuestionCount;
   final int gpsAccuracyMeters;
+  final double teacherLat;
+  final double teacherLng;
   final bool isActive;
   final List<StudentAttendanceRecord> studentRecords;
   final List<QuizQuestion> quizQuestions;
@@ -41,10 +43,14 @@ class AttendanceSession {
     required this.totalEnrolledCount,
     this.quizQuestionCount = 5,
     this.gpsAccuracyMeters = 6,
+    this.teacherLat = 0.0,
+    this.teacherLng = 0.0,
     this.isActive = true,
     this.studentRecords = const [],
     this.quizQuestions = const [],
   });
+
+  bool get hasTeacherLocation => teacherLat != 0.0 || teacherLng != 0.0;
 
   int get presentCount => studentRecords
       .where((r) => r.status == AttendanceRecordStatus.present)
@@ -111,6 +117,8 @@ class AttendanceSession {
     int? totalEnrolledCount,
     int? quizQuestionCount,
     int? gpsAccuracyMeters,
+    double? teacherLat,
+    double? teacherLng,
     bool? isActive,
     List<StudentAttendanceRecord>? studentRecords,
     List<QuizQuestion>? quizQuestions,
@@ -132,6 +140,8 @@ class AttendanceSession {
       totalEnrolledCount: totalEnrolledCount ?? this.totalEnrolledCount,
       quizQuestionCount: quizQuestionCount ?? this.quizQuestionCount,
       gpsAccuracyMeters: gpsAccuracyMeters ?? this.gpsAccuracyMeters,
+      teacherLat: teacherLat ?? this.teacherLat,
+      teacherLng: teacherLng ?? this.teacherLng,
       isActive: isActive ?? this.isActive,
       studentRecords: studentRecords ?? this.studentRecords,
       quizQuestions: quizQuestions ?? this.quizQuestions,
