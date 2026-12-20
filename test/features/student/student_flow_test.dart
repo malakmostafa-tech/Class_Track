@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:class_track/core/services/location_service.dart';
 import 'package:class_track/features/attendance/attendance.dart';
 import 'package:class_track/features/auth/domain/models/user_role.dart';
 import 'package:class_track/features/classes/classes.dart';
@@ -266,5 +267,107 @@ void main() {
       expect(find.text('Sign out'), findsOneWidget);
       expect(find.text('Check-in app • Version 1.0.0'), findsOneWidget);
     });
+
+    testWidgets('LocationPunchInPage rejects mocked or out-of-range GPS from LocationService', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(430, 1100);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final session = await attendanceCubit.startSession(
+        StartSessionParams(
+          targetClass: sampleClass,
+          mode: AttendanceMode.locationPunchIn,
+          allowedRadiusMeters: 50,
+          teacherLat: 30.0444,
+          teacherLng: 31.2357,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LocationPunchInPage(
+            session: session!,
+            studentId: 'std_01',
+            attendanceCubit: attendanceCubit,
+            locationService: _FakeLocationService(
+              const LocationPosition(latitude: 30.0460, longitude: 31.2357),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Outside the allowed radius'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Punch in').last);
+      await tester.tap(find.text('Punch in').last);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AttendanceConfirmationPage), findsNothing);
+      expect(find.textContaining('Outside allowed radius'), findsOneWidget);
+    });
+
+    testWidgets('ActiveQuizPage blocks submission when outside radius or session expired', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(430, 1100);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final session = await attendanceCubit.startSession(
+        StartSessionParams(
+          targetClass: sampleClass,
+          mode: AttendanceMode.locationRestrictedQuiz,
+          allowedRadiusMeters: 50,
+          teacherLat: 30.0444,
+          teacherLng: 31.2357,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActiveQuizPage(
+            session: session!,
+            studentId: 'std_01',
+            attendanceCubit: attendanceCubit,
+            locationService: _FakeLocationService(
+              const LocationPosition(latitude: 30.0460, longitude: 31.2357),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final answers = ['B. Stack', 'A. O(1)', 'C. In-order', 'B. Queue', 'B. O(log n)'];
+      for (int i = 0; i < answers.length; i++) {
+        await tester.tap(find.text(answers[i]));
+        await tester.pumpAndSettle();
+        if (i < answers.length - 1) {
+          await tester.ensureVisible(find.text('Next question'));
+          await tester.tap(find.text('Next question'));
+          await tester.pumpAndSettle();
+        }
+      }
+
+      await tester.ensureVisible(find.text('Submit quiz'));
+      await tester.tap(find.text('Submit quiz'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AttendanceConfirmationPage), findsNothing);
+      expect(find.textContaining('Outside allowed radius'), findsOneWidget);
+    });
   });
+}
+
+class _FakeLocationService implements LocationService {
+  final LocationPosition position;
+
+  const _FakeLocationService(this.position);
+
+  @override
+  Future<LocationPosition> getCurrentPosition() async => position;
 }

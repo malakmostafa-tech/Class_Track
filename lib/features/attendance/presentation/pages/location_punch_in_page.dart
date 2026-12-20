@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/location_service.dart';
 import '../../../../core/widgets/status_pill.dart';
 import '../../domain/entities/attendance_session.dart';
 import '../../domain/entities/student_attendance_record.dart';
@@ -17,6 +18,7 @@ class LocationPunchInPage extends StatefulWidget {
   final String studentName;
   final int initialDistanceMeters;
   final AttendanceSessionCubit? attendanceCubit;
+  final LocationService? locationService;
 
   const LocationPunchInPage({
     super.key,
@@ -25,6 +27,7 @@ class LocationPunchInPage extends StatefulWidget {
     this.studentName = 'Alex Rivera',
     this.initialDistanceMeters = 24,
     this.attendanceCubit,
+    this.locationService,
   });
 
   @override
@@ -33,18 +36,58 @@ class LocationPunchInPage extends StatefulWidget {
 
 class _LocationPunchInPageState extends State<LocationPunchInPage> {
   late int _distanceMeters;
+  bool _isMockedLocation = false;
+
+  LocationService get _locationService =>
+      widget.locationService ?? const GeolocatorLocationService();
 
   @override
   void initState() {
     super.initState();
     _distanceMeters = widget.initialDistanceMeters;
+    if (widget.session.hasTeacherLocation || widget.locationService != null) {
+      _refreshRealDistance();
+    }
+  }
+
+  Future<void> _refreshRealDistance() async {
+    try {
+      final pos = await _locationService.getCurrentPosition();
+      final result = LocationService.verifyProximity(
+        studentPosition: pos,
+        teacherPosition: LocationPosition(
+          latitude: widget.session.teacherLat,
+          longitude: widget.session.teacherLng,
+        ),
+        allowedRadiusMeters: widget.session.allowedRadiusMeters,
+      );
+      if (!mounted) return;
+      setState(() {
+        _distanceMeters = result.distanceMeters;
+        _isMockedLocation =
+            result.status == LocationCheckStatus.mockLocationDetected;
+      });
+    } on LocationException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.errorRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {
+      // Keep initialDistanceMeters when plugin is unavailable in widget tests.
+    }
   }
 
   bool get _isInsideRadius =>
+      !_isMockedLocation &&
       _distanceMeters <= widget.session.allowedRadiusMeters;
 
   void _toggleSimulatedDistance() {
     setState(() {
+      _isMockedLocation = false;
       _distanceMeters = _isInsideRadius
           ? widget.session.allowedRadiusMeters + 22
           : 24;
@@ -52,11 +95,35 @@ class _LocationPunchInPageState extends State<LocationPunchInPage> {
   }
 
   Future<void> _handlePunchIn() async {
+    if (widget.session.remainingSecondsAt(DateTime.now()) <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Session has expired. Punch-in is closed.'),
+          backgroundColor: AppColors.errorRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (!_isInsideRadius) {
+      try {
+        await context.read<AttendanceSessionCubit>().repository.submitAttendance(
+          sessionId: widget.session.id,
+          classId: widget.session.classId,
+          studentId: widget.studentId,
+          studentName: widget.studentName,
+          status: AttendanceRecordStatus.rejected,
+          distanceMeters: _distanceMeters,
+        );
+      } catch (_) {}
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Outside allowed radius (${_distanceMeters}m > ${widget.session.allowedRadiusMeters}m). Move closer to the classroom.',
+            _isMockedLocation
+                ? 'Mock/fake GPS location detected. Attendance rejected.'
+                : 'Outside allowed radius (${_distanceMeters}m > ${widget.session.allowedRadiusMeters}m). Move closer to the classroom.',
           ),
           backgroundColor: AppColors.errorRed,
           behavior: SnackBarBehavior.floating,

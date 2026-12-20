@@ -18,6 +18,18 @@ service cloud.firestore {
     //   - role: string (required, immutable, strictly 'teacher' or 'student')
     //   - createdAt: timestamp (required, immutable, must equal request.time on create)
     //
+    // Collection: attendance
+    // Document ID: {sessionId}_{studentId} (enforces single immutable record per student per session)
+    // Fields:
+    //   - sessionId: string (required, 1..128 chars, must reference an existing active session)
+    //   - classId: string (required, 1..128 chars, must match target session's classId)
+    //   - studentId: string (required, 1..128 chars, must equal request.auth.uid)
+    //   - studentName: string (required, 1..120 chars)
+    //   - status: string (required, strictly 'present' or 'rejected')
+    //   - distanceMeters: int (required, >= 0; must be <= session.radiusMeters when status == 'present')
+    //   - quizScore: int | null (optional, >= 0 when present)
+    //   - submittedAt: timestamp (required, must equal request.time on create)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -79,6 +91,76 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    // Validate attendance payload schema, student identity, and composite document ID
+    function isValidAttendance(data, attendanceId) {
+      let requiredFields = [
+        'sessionId',
+        'classId',
+        'studentId',
+        'studentName',
+        'status',
+        'distanceMeters',
+        'submittedAt'
+      ];
+      let allowedFields = [
+        'sessionId',
+        'classId',
+        'studentId',
+        'studentName',
+        'status',
+        'distanceMeters',
+        'quizScore',
+        'submittedAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        isValidString(data.sessionId, 1, 128) &&
+        !data.sessionId.matches('.*/.*') &&
+        isValidString(data.classId, 1, 128) &&
+        !data.classId.matches('.*/.*') &&
+        isValidString(data.studentId, 1, 128) &&
+        data.studentId == request.auth.uid &&
+        attendanceId == data.sessionId + '_' + request.auth.uid &&
+        isValidString(data.studentName, 1, 120) &&
+        data.status is string &&
+        data.status in ['present', 'rejected'] &&
+        data.distanceMeters is int &&
+        data.distanceMeters >= 0 &&
+        (!('quizScore' in data) ||
+          data.quizScore == null ||
+          (data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 1000)) &&
+        data.submittedAt is timestamp &&
+        data.submittedAt == request.time;
+    }
+
+    // Validate active session, matching classId, 2-minute window, and radius enforcement
+    function isAttendanceAllowedForSession(data, session) {
+      return session.status == 'active' &&
+        session.classId == data.classId &&
+        session.endTime is timestamp &&
+        request.time < session.endTime &&
+        (data.status == 'rejected' ||
+          (session.radiusMeters is number && data.distanceMeters <= session.radiusMeters));
+    }
+
+    function isValidAttendanceSession(data) {
+      let sessionPath = /databases/$(database)/documents/sessions/$(data.sessionId);
+      return exists(sessionPath) &&
+        isAttendanceAllowedForSession(data, get(sessionPath).data);
+    }
+
+    // Validate student enrollment in the target class (single get() via helper)
+    function isUidEnrolledInClassData(classData) {
+      return classData.enrolledStudentIds is list &&
+        request.auth.uid in classData.enrolledStudentIds;
+    }
+
+    function isEnrolledInClass(classId) {
+      let classPath = /databases/$(database)/documents/classes/$(classId);
+      return exists(classPath) &&
+        isUidEnrolledInClassData(get(classPath).data);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -119,11 +201,11 @@ service cloud.firestore {
     match /attendance/{attendanceId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() &&
-        request.resource.data.studentId == request.auth.uid &&
         !exists(/databases/$(database)/documents/attendance/$(attendanceId)) &&
-        get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.status == 'active' &&
-        request.auth.uid in get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.enrolledStudentIds;
-      allow update: if false;
+        isValidAttendance(request.resource.data, attendanceId) &&
+        isValidAttendanceSession(request.resource.data) &&
+        isEnrolledInClass(request.resource.data.classId);
+      allow update, delete: if false;
     }
 
     // ===============================================================

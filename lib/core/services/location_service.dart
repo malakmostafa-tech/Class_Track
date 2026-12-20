@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:geolocator/geolocator.dart';
+
 /// Result of a GPS location & geofence check.
 class LocationPosition {
   final double latitude;
@@ -103,4 +105,67 @@ abstract class LocationService {
   }
 
   static double _toRadians(double degrees) => degrees * (math.pi / 180.0);
+}
+
+/// Thrown when device GPS is disabled or location permission is denied.
+class LocationException implements Exception {
+  final LocationCheckStatus status;
+  final String message;
+
+  const LocationException(this.status, this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Production [LocationService] backed by the `geolocator` plugin.
+class GeolocatorLocationService implements LocationService {
+  const GeolocatorLocationService();
+
+  @override
+  Future<LocationPosition> getCurrentPosition() async {
+    final enabled = await Geolocator.isLocationServiceEnabled().timeout(
+      const Duration(seconds: 3),
+    );
+    if (!enabled) {
+      throw const LocationException(
+        LocationCheckStatus.serviceDisabled,
+        'Location services are disabled. Please enable GPS.',
+      );
+    }
+
+    var permission = await Geolocator.checkPermission().timeout(
+      const Duration(seconds: 3),
+    );
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission().timeout(
+        const Duration(seconds: 15),
+      );
+    }
+    if (permission == LocationPermission.denied) {
+      throw const LocationException(
+        LocationCheckStatus.permissionDenied,
+        'Location permission denied. Allow GPS access to continue.',
+      );
+    }
+    if (permission == LocationPermission.deniedForever) {
+      throw const LocationException(
+        LocationCheckStatus.permissionDeniedForever,
+        'Location permission permanently denied. Enable it in app settings.',
+      );
+    }
+
+    final pos = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 10),
+      ),
+    );
+    return LocationPosition(
+      latitude: pos.latitude,
+      longitude: pos.longitude,
+      accuracyMeters: pos.accuracy,
+      isMocked: pos.isMocked,
+    );
+  }
 }
