@@ -110,10 +110,7 @@ class _SplashPageState extends State<SplashPage>
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     // Brand Logo with Graduation Mortarboard & ClassTrack Name
-                    ClassTrackLogo.splash(
-                      iconSize: 52,
-                      fontSize: 28,
-                    ),
+                    ClassTrackLogo.splash(iconSize: 52, fontSize: 28),
                     const SizedBox(height: 18),
 
                     // Value proposition subtitle

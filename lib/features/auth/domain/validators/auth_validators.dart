@@ -101,7 +101,7 @@ abstract final class AuthValidators {
   /// Validates terms of service checkbox acceptance.
   static String? validateTermsAgreement(bool accepted) {
     if (!accepted) {
-      return 'You must accept the Terms of Service and Privacy Policy.';
+      return 'You must accept the Terms of Service and Privacy   Policy.';
     }
     return null;
   }
