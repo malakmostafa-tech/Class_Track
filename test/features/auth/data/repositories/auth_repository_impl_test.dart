@@ -79,6 +79,8 @@ class _FakeUserProfileRemoteDataSource implements UserProfileRemoteDataSource {
   String? lastSavedEmail;
   String? lastSavedName;
   UserRole? lastSavedRole;
+  String? lastSavedUniversity;
+  String? lastSavedRoleId;
 
   @override
   Future<void> saveUserProfile({
@@ -86,17 +88,23 @@ class _FakeUserProfileRemoteDataSource implements UserProfileRemoteDataSource {
     required String email,
     required String name,
     required UserRole role,
+    String? university,
+    String? roleId,
   }) async {
     if (saveErrorToThrow != null) throw saveErrorToThrow!;
     lastSavedUid = uid;
     lastSavedEmail = email;
     lastSavedName = name;
     lastSavedRole = role;
+    lastSavedUniversity = university;
+    lastSavedRoleId = roleId;
     profiles[uid] = AuthUserModel(
       uid: uid,
       email: email,
       displayName: name,
       role: role,
+      university: university,
+      roleId: roleId,
     );
   }
 
@@ -335,6 +343,46 @@ void main() {
               .having((f) => f.field, 'field', AuthErrorField.general),
         ),
       );
+    });
+
+    test('persists university and roleId on registration and returns them', () async {
+      final user = await repository.registerWithEmailAndPassword(
+        email: 'youssef@nct.edu.eg',
+        password: 'Password123!',
+        name: 'Youssef',
+        role: UserRole.student,
+        university: 'New Cairo Technological University',
+        roleId: 'STU-2026-0042',
+      );
+
+      expect(profileDataSource.lastSavedUniversity, 'New Cairo Technological University');
+      expect(profileDataSource.lastSavedRoleId, 'STU-2026-0042');
+      expect(user.university, 'New Cairo Technological University');
+      expect(user.roleId, 'STU-2026-0042');
+    });
+
+    test('restoreCurrentUser hydrates role, university, and roleId after restart', () async {
+      authDataSource.activeUser = const AuthUserModel(
+        uid: 'uid-restart-1',
+        email: 'maya@nct.edu.eg',
+        displayName: 'Dr. Maya',
+      );
+      profileDataSource.profiles['uid-restart-1'] = const AuthUserModel(
+        uid: 'uid-restart-1',
+        email: 'maya@nct.edu.eg',
+        displayName: 'Dr. Maya',
+        role: UserRole.teacher,
+        university: 'Cairo University',
+        roleId: 'FAC-9041',
+      );
+
+      final restored = await repository.restoreCurrentUser();
+
+      expect(restored, isNotNull);
+      expect(restored!.role, UserRole.teacher);
+      expect(restored.university, 'Cairo University');
+      expect(restored.roleId, 'FAC-9041');
+      expect(repository.currentUser?.role, UserRole.teacher);
     });
   });
 }

@@ -63,6 +63,9 @@ class _CreateClassDialogState extends State<CreateClassDialog> {
         description: _descriptionController.text.trim(),
         teacherId: widget.teacherId,
         teacherName: widget.teacherName,
+        room: _roomController.text.trim(),
+        schedule: _scheduleController.text.trim(),
+        term: _termController.text.trim(),
       );
 
       widget.onSubmit(params);

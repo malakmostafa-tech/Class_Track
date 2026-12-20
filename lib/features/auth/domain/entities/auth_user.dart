@@ -6,12 +6,16 @@ class AuthUser {
   final String? email;
   final String? displayName;
   final UserRole? role;
+  final String? university;
+  final String? roleId;
 
   const AuthUser({
     required this.uid,
     this.email,
     this.displayName,
     this.role,
+    this.university,
+    this.roleId,
   });
 
   /// Non-empty display name for UI greeting and class ownership headers.
@@ -30,9 +34,12 @@ class AuthUser {
         other.uid == uid &&
         other.email == email &&
         other.displayName == displayName &&
-        other.role == role;
+        other.role == role &&
+        other.university == university &&
+        other.roleId == roleId;
   }
 
   @override
-  int get hashCode => Object.hash(uid, email, displayName, role);
+  int get hashCode =>
+      Object.hash(uid, email, displayName, role, university, roleId);
 }

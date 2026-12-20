@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:class_track/features/attendance/attendance.dart';
 import 'package:class_track/features/classes/domain/entities/class_entity.dart';
+import 'package:class_track/features/teacher/data/ai_quiz_generator_service.dart';
 
 void main() {
   late InMemoryAttendanceRemoteDataSource attendanceDataSource;
@@ -141,5 +144,79 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await liveCubit.close();
     });
+
+    testWidgets(
+      'AI preview shows provider badge, 4 options, and clears cache when topic changes',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final mockAiService = AiQuizGeneratorService(
+          groqApiKey: 'gsk_widget_test',
+          geminiApiKey: '',
+          fallbackDelay: Duration.zero,
+          httpPost: (uri, {required headers, required body, required timeout}) async {
+            return AiHttpResponse(
+              statusCode: 200,
+              body: jsonEncode({
+                'choices': [
+                  {
+                    'message': {
+                      'content': jsonEncode({
+                        'questions': List.generate(
+                          5,
+                          (i) => {
+                            'prompt': 'Mock AI Question ${i + 1}?',
+                            'options': ['Alpha $i', 'Beta $i', 'Gamma $i', 'Delta $i'],
+                            'correctIndex': 1,
+                          },
+                        ),
+                      }),
+                    },
+                  },
+                ],
+              }),
+            );
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StartSessionPage(
+              teacherId: 'teacher_maya',
+              teacherName: 'Dr. Maya Chen',
+              initialClass: sampleClass,
+              availableClasses: [sampleClass],
+              attendanceCubit: attendanceCubit,
+              aiQuizService: mockAiService,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Groq AI'), findsOneWidget);
+        await tester.ensureVisible(find.text('Preview AI questions'));
+        await tester.tap(find.text('Preview AI questions'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('AI questions preview'), findsOneWidget);
+        expect(find.textContaining('Groq AI · '), findsOneWidget);
+        expect(find.text('Mock AI Question 1?'), findsOneWidget);
+        expect(find.text('A. Alpha 0'), findsOneWidget);
+        expect(find.text('B. Beta 0'), findsOneWidget);
+
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(find.text('Preview AI questions (5 ready)'), findsOneWidget);
+
+        // Editing the lecture topic must invalidate cached AI questions.
+        await tester.enterText(find.byType(TextField).last, 'Binary Trees');
+        await tester.pumpAndSettle();
+        expect(find.text('Preview AI questions'), findsOneWidget);
+        expect(find.text('Preview AI questions (5 ready)'), findsNothing);
+      },
+    );
   });
 }

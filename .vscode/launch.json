@@ -8,6 +8,15 @@
       "program": "lib/main.dart"
     },
     {
+      "name": "class_track (AI Live)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": [
+        "--dart-define-from-file=dart_defines.json"
+      ]
+    },
+    {
       "name": "class_track (profile mode)",
       "request": "launch",
       "type": "dart",

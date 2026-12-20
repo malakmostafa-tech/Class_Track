@@ -70,7 +70,42 @@ class _SharedProfilePageState extends State<SharedProfilePage> {
     Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
   }
 
-  void _showPersonalInfoSheet(String resolvedEmail) {
+  String _resolveUniversity() {
+    if (widget.university != 'Northbridge University' &&
+        widget.university.trim().isNotEmpty) {
+      return widget.university;
+    }
+    try {
+      final activeUser =
+          (widget.authRepository ?? AppDependencies.authRepository).currentUser;
+      final persisted = activeUser?.university?.trim();
+      if (persisted != null && persisted.isNotEmpty) {
+        return persisted;
+      }
+    } catch (_) {
+      // Ignore if FirebaseAuth is uninitialized in isolated widget tests.
+    }
+    return widget.university;
+  }
+
+  String _resolveRoleId(bool isStudent) {
+    if (widget.studentCode != null && widget.studentCode!.trim().isNotEmpty) {
+      return widget.studentCode!;
+    }
+    try {
+      final activeUser =
+          (widget.authRepository ?? AppDependencies.authRepository).currentUser;
+      final persisted = activeUser?.roleId?.trim();
+      if (persisted != null && persisted.isNotEmpty) {
+        return persisted;
+      }
+    } catch (_) {
+      // Ignore if FirebaseAuth is uninitialized in isolated widget tests.
+    }
+    return isStudent ? 'NB24-1048' : 'FAC-${widget.userId.toUpperCase()}';
+  }
+
+  void _showPersonalInfoSheet(String resolvedEmail, String resolvedUniversity) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.cardWhite,
@@ -100,7 +135,7 @@ class _SharedProfilePageState extends State<SharedProfilePage> {
                 const SizedBox(height: 10),
                 _InfoRow(label: 'Role', value: widget.role.displayName),
                 const SizedBox(height: 10),
-                _InfoRow(label: 'University', value: widget.university),
+                _InfoRow(label: 'University', value: resolvedUniversity),
               ],
             ),
           ),
@@ -131,8 +166,8 @@ class _SharedProfilePageState extends State<SharedProfilePage> {
   Widget build(BuildContext context) {
     final resolvedEmail = _resolveEmail();
     final isStudent = widget.role == UserRole.student;
-    final idValue = widget.studentCode ??
-        (isStudent ? 'NB24-1048' : 'FAC-${widget.userId.toUpperCase()}');
+    final resolvedUniversity = _resolveUniversity();
+    final idValue = _resolveRoleId(isStudent);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -245,7 +280,7 @@ class _SharedProfilePageState extends State<SharedProfilePage> {
                       ],
                     ),
                     const Divider(height: 24, color: AppColors.borderLight),
-                    _InfoRow(label: 'University', value: widget.university),
+                    _InfoRow(label: 'University', value: resolvedUniversity),
                     const SizedBox(height: 10),
                     _InfoRow(
                       label: isStudent ? 'Student ID' : 'Faculty ID',
@@ -290,7 +325,10 @@ class _SharedProfilePageState extends State<SharedProfilePage> {
                         Icons.chevron_right_rounded,
                         color: AppColors.textMuted,
                       ),
-                      onTap: () => _showPersonalInfoSheet(resolvedEmail),
+                      onTap: () => _showPersonalInfoSheet(
+                      resolvedEmail,
+                      resolvedUniversity,
+                    ),
                     ),
                     const Divider(height: 1, color: AppColors.borderLight),
                     ListTile(

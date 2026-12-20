@@ -10,17 +10,23 @@ class AuthUserModel extends AuthUser {
     super.email,
     super.displayName,
     super.role,
+    super.university,
+    super.roleId,
   });
 
   factory AuthUserModel.fromFirebaseUser(
     firebase_auth.User user, {
     UserRole? role,
+    String? university,
+    String? roleId,
   }) {
     return AuthUserModel(
       uid: user.uid,
       email: user.email,
       displayName: user.displayName,
       role: role,
+      university: university,
+      roleId: roleId,
     );
   }
 
@@ -29,12 +35,20 @@ class AuthUserModel extends AuthUser {
     final rawEmail = data['email'];
     final rawName = data['name'];
     final rawRole = data['role'];
+    final rawUniversity = data['university'];
+    final rawRoleId = data['roleId'];
 
     return AuthUserModel(
       uid: rawUid is String && rawUid.trim().isNotEmpty ? rawUid : uid,
       email: rawEmail is String ? rawEmail : null,
       displayName: rawName is String ? rawName : null,
       role: rawRole is String ? UserRole.tryFromString(rawRole) : null,
+      university: rawUniversity is String && rawUniversity.trim().isNotEmpty
+          ? rawUniversity.trim()
+          : null,
+      roleId: rawRoleId is String && rawRoleId.trim().isNotEmpty
+          ? rawRoleId.trim()
+          : null,
     );
   }
 
@@ -42,12 +56,16 @@ class AuthUserModel extends AuthUser {
     String? email,
     String? displayName,
     UserRole? role,
+    String? university,
+    String? roleId,
   }) {
     return AuthUserModel(
       uid: uid,
       email: email ?? this.email,
       displayName: displayName ?? this.displayName,
       role: role ?? this.role,
+      university: university ?? this.university,
+      roleId: roleId ?? this.roleId,
     );
   }
 }

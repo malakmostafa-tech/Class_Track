@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../../../../app/di/app_dependencies.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/class_track_logo.dart';
+import '../../../auth/domain/entities/auth_user.dart';
+import '../../../auth/domain/repositories/auth_repository.dart';
+import '../../../auth/presentation/navigation/auth_role_navigator.dart';
 
 /// The initial splash screen displaying the centered ClassTrack logo and
 /// value proposition with a smooth entrance animation, before navigating
@@ -16,10 +20,14 @@ class SplashPage extends StatefulWidget {
   /// Optional route name to navigate to after splash timeout. Defaults to [AppRoutes.intro].
   final String nextRoute;
 
+  /// Optional [AuthRepository] override for testing session restoration.
+  final AuthRepository? authRepository;
+
   const SplashPage({
     super.key,
     this.displayDuration = const Duration(milliseconds: 2200),
     this.nextRoute = AppRoutes.intro,
+    this.authRepository,
   });
 
   @override
@@ -33,6 +41,7 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<Offset> _slideAnimation;
   Timer? _navigationTimer;
   bool _hasNavigated = false;
+  AuthUser? _restoredUser;
 
   @override
   void initState() {
@@ -59,7 +68,18 @@ class _SplashPageState extends State<SplashPage>
     ).animate(curvedAnimation);
 
     _animationController.forward();
+    _restoreSession();
     _scheduleNavigation();
+  }
+
+  Future<void> _restoreSession() async {
+    if (widget.nextRoute != AppRoutes.intro) return;
+    try {
+      final repo = widget.authRepository ?? AppDependencies.authRepository;
+      _restoredUser = await repo.restoreCurrentUser();
+    } catch (_) {
+      // Unauthenticated or uninitialized Firebase in isolated tests.
+    }
   }
 
   void _scheduleNavigation() {
@@ -70,6 +90,12 @@ class _SplashPageState extends State<SplashPage>
     if (!mounted || _hasNavigated) return;
     _hasNavigated = true;
     _navigationTimer?.cancel();
+
+    final restored = _restoredUser;
+    if (widget.nextRoute == AppRoutes.intro && restored?.role != null) {
+      AuthRoleNavigator.navigateToClassesForUser(context, restored!);
+      return;
+    }
 
     Navigator.of(context).pushReplacementNamed(widget.nextRoute);
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -81,6 +82,9 @@ class _LocationPunchInPageState extends State<LocationPunchInPage> {
     }
   }
 
+  bool get _canSimulateDistance =>
+      kDebugMode && !widget.session.hasTeacherLocation;
+
   bool get _isInsideRadius =>
       !_isMockedLocation &&
       _distanceMeters <= widget.session.allowedRadiusMeters;
@@ -104,6 +108,11 @@ class _LocationPunchInPageState extends State<LocationPunchInPage> {
         ),
       );
       return;
+    }
+
+    if (widget.session.hasTeacherLocation || widget.locationService != null) {
+      await _refreshRealDistance();
+      if (!mounted) return;
     }
 
     if (!_isInsideRadius) {
@@ -351,27 +360,51 @@ class _LocationPunchInPageState extends State<LocationPunchInPage> {
                                 ),
                                 Align(
                                   alignment: Alignment.topRight,
-                                  child: TextButton(
-                                    onPressed: _toggleSimulatedDistance,
-                                    style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    child: Text(
-                                      _isInsideRadius
-                                          ? 'Test outside'
-                                          : 'Test inside',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
+                                  child: _canSimulateDistance
+                                      ? TextButton(
+                                          onPressed: _toggleSimulatedDistance,
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            minimumSize: Size.zero,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
+                                          child: Text(
+                                            _isInsideRadius
+                                                ? 'Test outside'
+                                                : 'Test inside',
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        )
+                                      : TextButton.icon(
+                                          onPressed: _refreshRealDistance,
+                                          icon: const Icon(
+                                            Icons.my_location_rounded,
+                                            size: 13,
+                                          ),
+                                          label: const Text(
+                                            'Refresh GPS',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            minimumSize: Size.zero,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
+                                        ),
                                 ),
                                 Center(
                                   child: Container(

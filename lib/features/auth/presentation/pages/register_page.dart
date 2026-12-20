@@ -209,6 +209,8 @@ class _RegisterPageState extends State<RegisterPage> {
         password: _passwordController.text,
         name: _fullNameController.text.trim(),
         role: _selectedRole,
+        university: _selectedUniversity?.trim(),
+        roleId: _roleIdController.text.trim(),
       );
 
       if (!mounted) return;

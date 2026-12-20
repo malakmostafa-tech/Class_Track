@@ -44,6 +44,7 @@ void main() {
           isNull,
         );
         expect(AuthValidators.validateEmail('doctor@cairo.edu.eg'), isNull);
+        expect(AuthValidators.validateEmail("o'connor@uni.edu"), isNull);
       });
     });
 

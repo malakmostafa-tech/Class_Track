@@ -2,7 +2,7 @@
 
 > **Mobile Programming – Level 2 | Assignment 2**  
 > **Instructor:** Dr. Amany  
-> **Tech Stack:** Flutter (Dart 3.14+), Firebase Authentication, Cloud Firestore, BLoC / Cubit, Geolocator, Gemini REST API
+> **Tech Stack:** Flutter (Dart 3.14+), Firebase Authentication, Cloud Firestore, BLoC / Cubit, Geolocator, Groq & Gemini REST APIs
 
 ---
 
@@ -11,7 +11,7 @@
 **ClassTrack** is a single Flutter mobile application serving both **Teachers** and **Students** (role selected at registration/login). It prevents proxy attendance by combining **2-minute timed sessions**, **GPS proximity verification (Haversine + mock-location rejection)**, and **server-side Firestore Security Rules validation**:
 
 - **Mode 1 — Location Punch-In:** Teacher starts a 2-minute session with a configurable radius (`25m–150m`). Enrolled students inside the permitted radius punch in with a single tap; out-of-range attempts are rejected.
-- **Mode 2 — Location-Restricted Quiz:** Teacher starts a 2-minute session with 5 multiple-choice questions stored in Firestore (generated via Gemini AI with deterministic offline fallback). Students must be enrolled, inside the radius, answer all 5 questions, and submit before expiry.
+- **Mode 2 — Location-Restricted Quiz:** Teacher starts a 2-minute session with 5 multiple-choice questions stored in Firestore (generated via Groq AI / Gemini AI with automatic failover and deterministic offline fallback). Students must be enrolled, inside the radius, answer all 5 questions, and submit before expiry.
 
 ---
 
@@ -38,7 +38,7 @@ lib/
     ├── quiz/          # Quiz briefing, 5-question active quiz & scoring
     ├── dashboard/     # Teacher & Student home dashboards
     ├── profile/       # Shared & Teacher profile views
-    └── teacher/       # AiQuizGeneratorService (Gemini 2.5 Flash + fallback)
+    └── teacher/       # AiQuizGeneratorService (Groq & Gemini AI + offline fallback)
 ```
 
 ---
@@ -79,9 +79,23 @@ flutter test
 # 4. Run on an Android emulator or physical device
 flutter run
 
-# (Optional) Enable live Gemini AI quiz generation via compile-time key:
-flutter run --dart-define=GEMINI_API_KEY=YOUR_API_KEY
+# (Optional) Enable live free AI quiz generation (Groq &/or Gemini):
+# Windows PowerShell:
+copy dart_defines.example.json dart_defines.json
+# Add your GROQ_API_KEY and/or GEMINI_API_KEY inside dart_defines.json (gitignored), then run:
+flutter run --dart-define-from-file=dart_defines.json
+
+# Or pass a single key directly:
+flutter run --dart-define=GROQ_API_KEY=YOUR_GROQ_KEY
+flutter run --dart-define=GEMINI_API_KEY=YOUR_GEMINI_KEY
 ```
+
+---
+
+## Known Limitations & Production Hardening
+
+- **Client-Side Quiz Grading (Firebase Spark Plan):** `questions[].correctIndex` is stored in `sessions/{sessionId}` and graded on the student client because server-side grading requires Cloud Functions (Firebase Blaze plan). Production hardening would move answer keys to a teacher-only subcollection and compute scores inside a callable Cloud Function.
+- **Offline-First Student Class List:** `StudentClassesPage` initializes from `initialClasses` plus any classes joined during the current session; adding a Firestore `arrayContains` query to hydrate previously enrolled classes on startup is a straightforward next iteration.
 
 ---
 

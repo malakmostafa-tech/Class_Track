@@ -52,6 +52,8 @@ class AttendanceSession {
 
   bool get hasTeacherLocation => teacherLat != 0.0 || teacherLng != 0.0;
 
+  bool isActiveAt(DateTime now) => isActive && now.isBefore(endsAt);
+
   int get presentCount => studentRecords
       .where((r) => r.status == AttendanceRecordStatus.present)
       .length;
@@ -60,13 +62,23 @@ class AttendanceSession {
       .where((r) => r.status == AttendanceRecordStatus.rejected)
       .length;
 
-  int get pendingCount => studentRecords
-      .where((r) => r.status == AttendanceRecordStatus.pending)
-      .length;
+  int get pendingCount {
+    final explicit = studentRecords
+        .where((r) => r.status == AttendanceRecordStatus.pending)
+        .length;
+    if (explicit > 0 || !isActive) return explicit;
+    final unaccounted = totalEnrolledCount - presentCount - rejectedCount;
+    return unaccounted > 0 ? unaccounted : 0;
+  }
 
-  int get absentCount => studentRecords
-      .where((r) => r.status == AttendanceRecordStatus.absent)
-      .length;
+  int get absentCount {
+    final explicit = studentRecords
+        .where((r) => r.status == AttendanceRecordStatus.absent)
+        .length;
+    if (explicit > 0 || isActive) return explicit;
+    final unaccounted = totalEnrolledCount - presentCount - rejectedCount;
+    return unaccounted > 0 ? unaccounted : 0;
+  }
 
   int get pendingOrAbsentCount => isActive ? pendingCount : absentCount;
 

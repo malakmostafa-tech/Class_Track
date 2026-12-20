@@ -12,13 +12,25 @@ class _FakeResetAuthRepository implements AuthRepository {
   AuthUser? get currentUser => null;
 
   @override
+  Future<AuthUser?> restoreCurrentUser() async => currentUser;
+
+  @override
   Future<AuthUser> registerWithEmailAndPassword({
     required String email,
     required String password,
     required String name,
     required UserRole role,
+    String? university,
+    String? roleId,
   }) async {
-    return AuthUser(uid: 'uid-1', email: email, displayName: name, role: role);
+    return AuthUser(
+      uid: 'uid-1',
+      email: email,
+      displayName: name,
+      role: role,
+      university: university,
+      roleId: roleId,
+    );
   }
 
   @override
