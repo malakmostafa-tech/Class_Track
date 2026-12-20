@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../app/di/app_dependencies.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/widgets/status_pill.dart';
@@ -28,6 +29,7 @@ class StartSessionPage extends StatefulWidget {
   final List<ClassEntity>? availableClasses;
   final AttendanceSessionCubit? attendanceCubit;
   final LocationService? locationService;
+  final AiQuizGeneratorService? aiQuizService;
 
   const StartSessionPage({
     super.key,
@@ -37,6 +39,7 @@ class StartSessionPage extends StatefulWidget {
     this.availableClasses,
     this.attendanceCubit,
     this.locationService,
+    this.aiQuizService,
   });
 
   @override
@@ -47,7 +50,6 @@ class _StartSessionPageState extends State<StartSessionPage> {
   final _radiusController = TextEditingController(text: '50');
   final _topicController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  final _aiQuizService = const AiQuizGeneratorService();
 
   AttendanceMode _selectedMode = AttendanceMode.locationRestrictedQuiz;
   ClassEntity? _selectedClass;
@@ -56,7 +58,14 @@ class _StartSessionPageState extends State<StartSessionPage> {
   double _teacherLat = 0.0;
   double _teacherLng = 0.0;
   bool _isLaunching = false;
-  List<QuizQuestion> _generatedQuestions = const [];
+  AiQuizGenerationResult? _generatedResult;
+  String _lastTopicText = '';
+
+  AiQuizGeneratorService get _aiQuizService =>
+      widget.aiQuizService ?? AppDependencies.aiQuizGeneratorService;
+
+  List<QuizQuestion> get _generatedQuestions =>
+      _generatedResult?.questions ?? const [];
 
   @override
   void initState() {
@@ -266,13 +275,14 @@ class _StartSessionPageState extends State<StartSessionPage> {
     List<QuizQuestion> sessionQuestions = _generatedQuestions;
     if (_selectedMode == AttendanceMode.locationRestrictedQuiz &&
         sessionQuestions.isEmpty) {
-      sessionQuestions = await _aiQuizService.generateQuestions(
+      final result = await _aiQuizService.generateQuiz(
         courseCode: selectedClass.courseCode,
         courseName: selectedClass.name,
         topic: _topicController.text,
       );
+      sessionQuestions = result.questions;
       if (mounted) {
-        setState(() => _generatedQuestions = sessionQuestions);
+        setState(() => _generatedResult = result);
       }
     }
 
@@ -550,7 +560,12 @@ class _StartSessionPageState extends State<StartSessionPage> {
           }).toList(),
           onChanged: (value) {
             if (value == null) return;
-            setState(() => _selectedClass = value);
+            setState(() {
+              if (value.id != _selectedClass?.id) {
+                _generatedResult = null;
+              }
+              _selectedClass = value;
+            });
           },
         ),
       ),
@@ -756,7 +771,7 @@ class _StartSessionPageState extends State<StartSessionPage> {
                   ),
                 ),
               ),
-              StatusPill.blue(label: 'AI Powered'),
+              _buildProviderStatusPill(),
             ],
           ),
           const SizedBox(height: 14),
@@ -771,7 +786,15 @@ class _StartSessionPageState extends State<StartSessionPage> {
           const SizedBox(height: 6),
           TextField(
             controller: _topicController,
-            onChanged: (_) => setState(() {}),
+            onChanged: (value) {
+              final trimmed = value.trim();
+              setState(() {
+                if (trimmed != _lastTopicText) {
+                  _lastTopicText = trimmed;
+                  _generatedResult = null;
+                }
+              });
+            },
             decoration: InputDecoration(
               hintText: 'Stacks & Queues',
               hintStyle: const TextStyle(
@@ -837,6 +860,18 @@ class _StartSessionPageState extends State<StartSessionPage> {
     );
   }
 
+  Widget _buildProviderStatusPill() {
+    final result = _generatedResult;
+    if (result != null) {
+      return result.isLiveAi
+          ? StatusPill.success(label: result.source.label)
+          : StatusPill.neutral(label: 'Offline fallback');
+    }
+    return _aiQuizService.hasLiveProvider
+        ? StatusPill.blue(label: _aiQuizService.configuredProviderLabel)
+        : StatusPill.neutral(label: 'Offline mode');
+  }
+
   Future<void> _openAiPreviewFlow() async {
     final selectedClass = _selectedClass;
     if (selectedClass == null) return;
@@ -852,11 +887,11 @@ class _StartSessionPageState extends State<StartSessionPage> {
         courseCode: selectedClass.courseCode,
         courseName: selectedClass.name,
         topic: _topicController.text,
-        initialQuestions: _generatedQuestions,
+        initialResult: _generatedResult,
         service: _aiQuizService,
-        onQuestionsReady: (questions) {
+        onResultReady: (result) {
           if (mounted) {
-            setState(() => _generatedQuestions = questions);
+            setState(() => _generatedResult = result);
           }
         },
       ),
@@ -1074,17 +1109,17 @@ class _AiQuestionsPreviewSheet extends StatefulWidget {
   final String courseCode;
   final String courseName;
   final String topic;
-  final List<QuizQuestion> initialQuestions;
+  final AiQuizGenerationResult? initialResult;
   final AiQuizGeneratorService service;
-  final ValueChanged<List<QuizQuestion>> onQuestionsReady;
+  final ValueChanged<AiQuizGenerationResult> onResultReady;
 
   const _AiQuestionsPreviewSheet({
     required this.courseCode,
     required this.courseName,
     required this.topic,
-    required this.initialQuestions,
+    required this.initialResult,
     required this.service,
-    required this.onQuestionsReady,
+    required this.onResultReady,
   });
 
   @override
@@ -1093,38 +1128,40 @@ class _AiQuestionsPreviewSheet extends StatefulWidget {
 }
 
 class _AiQuestionsPreviewSheetState extends State<_AiQuestionsPreviewSheet> {
-  late List<QuizQuestion> _questions;
+  AiQuizGenerationResult? _result;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _questions = widget.initialQuestions;
-    if (_questions.isEmpty) {
+    _result = widget.initialResult;
+    if (_result == null || _result!.questions.isEmpty) {
       _generate();
     }
   }
 
   Future<void> _generate() async {
     setState(() => _isLoading = true);
-    final generated = await widget.service.generateQuestions(
+    final result = await widget.service.generateQuiz(
       courseCode: widget.courseCode,
       courseName: widget.courseName,
       topic: widget.topic,
     );
     if (!mounted) return;
     setState(() {
-      _questions = generated;
+      _result = result;
       _isLoading = false;
     });
-    widget.onQuestionsReady(generated);
+    widget.onResultReady(result);
   }
 
   @override
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.of(context).size.height * 0.82;
+    final result = _result;
+    final questions = result?.questions ?? const <QuizQuestion>[];
 
-    if (_isLoading) {
+    if (_isLoading || result == null) {
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 36),
@@ -1156,6 +1193,8 @@ class _AiQuestionsPreviewSheetState extends State<_AiQuestionsPreviewSheet> {
         ),
       );
     }
+
+    final latencyText = (result.latencyMs / 1000).toStringAsFixed(1);
 
     return SafeArea(
       child: ConstrainedBox(
@@ -1189,6 +1228,30 @@ class _AiQuestionsPreviewSheetState extends State<_AiQuestionsPreviewSheet> {
                             fontSize: 13,
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            result.isLiveAi
+                                ? StatusPill.success(
+                                    label:
+                                        '${result.source.label} · ${latencyText}s',
+                                  )
+                                : StatusPill.neutral(
+                                    label: 'Offline fallback',
+                                  ),
+                            Text(
+                              result.model,
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -1210,14 +1273,52 @@ class _AiQuestionsPreviewSheetState extends State<_AiQuestionsPreviewSheet> {
                   ),
                 ],
               ),
+              if (!result.isLiveAi && result.fallbackReason != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.blueLight,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.blueBorder.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 1),
+                        child: Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: AppColors.brandBlue,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          result.fallbackReason!,
+                          style: const TextStyle(
+                            color: AppColors.primaryNavy,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
-                  itemCount: _questions.length,
+                  itemCount: questions.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
-                    final q = _questions[index];
+                    final q = questions[index];
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -1259,15 +1360,47 @@ class _AiQuestionsPreviewSheetState extends State<_AiQuestionsPreviewSheet> {
                                     height: 1.35,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Answer: ${q.correctOptionText}',
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
+                                const SizedBox(height: 8),
+                                ...List.generate(q.options.length, (optIndex) {
+                                  final isCorrect = optIndex == q.correctIndex;
+                                  final letter =
+                                      String.fromCharCode(65 + optIndex);
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          isCorrect
+                                              ? Icons.check_circle_rounded
+                                              : Icons
+                                                  .radio_button_unchecked_rounded,
+                                          size: 14,
+                                          color: isCorrect
+                                              ? AppColors.tealDark
+                                              : AppColors.textMuted,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            '$letter. ${q.options[optIndex]}',
+                                            style: TextStyle(
+                                              color: isCorrect
+                                                  ? AppColors.tealDark
+                                                  : AppColors.textMuted,
+                                              fontSize: 12,
+                                              fontWeight: isCorrect
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              height: 1.3,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
                               ],
                             ),
                           ),

@@ -20,11 +20,16 @@ class _FakeRegisterAuthRepository implements AuthRepository {
   AuthUser? get currentUser => null;
 
   @override
+  Future<AuthUser?> restoreCurrentUser() async => currentUser;
+
+  @override
   Future<AuthUser> registerWithEmailAndPassword({
     required String email,
     required String password,
     required String name,
     required UserRole role,
+    String? university,
+    String? roleId,
   }) async {
     await Future.delayed(const Duration(milliseconds: 50));
     if (failureToThrow != null) throw failureToThrow!;
@@ -36,6 +41,8 @@ class _FakeRegisterAuthRepository implements AuthRepository {
       email: email,
       displayName: name,
       role: role,
+      university: university,
+      roleId: roleId,
     );
   }
 

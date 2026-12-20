@@ -12,6 +12,8 @@ abstract interface class UserProfileRemoteDataSource {
     required String email,
     required String name,
     required UserRole role,
+    String? university,
+    String? roleId,
   });
 
   Future<AuthUserModel?> getUserProfile(String uid);
@@ -34,17 +36,27 @@ class FirestoreUserRemoteDataSource implements UserProfileRemoteDataSource {
     required String email,
     required String name,
     required UserRole role,
+    String? university,
+    String? roleId,
   }) {
+    final trimmedUniversity = university?.trim();
+    final trimmedRoleId = roleId?.trim();
+    final payload = <String, dynamic>{
+      'uid': uid,
+      'email': email,
+      'name': name,
+      'role': role.value,
+      'createdAt': FieldValue.serverTimestamp(),
+      if (trimmedUniversity != null && trimmedUniversity.isNotEmpty)
+        'university': trimmedUniversity,
+      if (trimmedRoleId != null && trimmedRoleId.isNotEmpty)
+        'roleId': trimmedRoleId,
+    };
+
     return _db
         .collection(usersCollection)
         .doc(uid)
-        .set({
-          'uid': uid,
-          'email': email,
-          'name': name,
-          'role': role.value,
-          'createdAt': FieldValue.serverTimestamp(),
-        })
+        .set(payload)
         .timeout(_operationTimeout);
   }
 

@@ -360,6 +360,49 @@ void main() {
       expect(find.byType(AttendanceConfirmationPage), findsNothing);
       expect(find.textContaining('Outside allowed radius'), findsOneWidget);
     });
+
+    testWidgets(
+      'LocationPunchInPage hides simulation toggle and shows Refresh GPS for real GPS sessions',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 1100);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final session = await attendanceCubit.startSession(
+          StartSessionParams(
+            targetClass: sampleClass,
+            mode: AttendanceMode.locationPunchIn,
+            allowedRadiusMeters: 50,
+            teacherLat: 30.0444,
+            teacherLng: 31.2357,
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LocationPunchInPage(
+              session: session!,
+              studentId: 'std_01',
+              attendanceCubit: attendanceCubit,
+              locationService: const _FakeLocationService(
+                LocationPosition(
+                  latitude: 30.0445,
+                  longitude: 31.2357,
+                  accuracyMeters: 5,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Test outside'), findsNothing);
+        expect(find.text('Test inside'), findsNothing);
+        expect(find.text('Refresh GPS'), findsOneWidget);
+        expect(find.text('Inside the allowed radius'), findsOneWidget);
+      },
+    );
   });
 }
 

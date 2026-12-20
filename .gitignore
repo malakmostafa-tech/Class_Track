@@ -54,3 +54,7 @@ docs/
 HANDOFF.md
 ENGINEERING_FRAMEWORK.md
 .agents/
+
+# Local secrets / API keys
+dart_defines.json
+.env

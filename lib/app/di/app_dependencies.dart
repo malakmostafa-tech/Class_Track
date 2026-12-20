@@ -8,6 +8,7 @@ import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/usecases/register_with_email.dart';
 import '../../features/auth/domain/usecases/send_password_reset_email.dart';
 import '../../features/auth/domain/usecases/sign_in_with_email.dart';
+import '../../features/teacher/data/ai_quiz_generator_service.dart';
 
 /// Lightweight composition root wiring data sources, repositories, and use cases.
 abstract final class AppDependencies {
@@ -26,6 +27,9 @@ abstract final class AppDependencies {
       AttendanceRepositoryImpl(
         remoteDataSource: FirestoreAttendanceRemoteDataSource(),
       );
+
+  static const AiQuizGeneratorService aiQuizGeneratorService =
+      AiQuizGeneratorService();
 
   static SignInWithEmail get signInWithEmail =>
       SignInWithEmail(authRepository);

@@ -10,6 +10,9 @@ class CreateClassParams {
   final String description;
   final String teacherId;
   final String teacherName;
+  final String room;
+  final String schedule;
+  final String term;
 
   const CreateClassParams({
     required this.name,
@@ -17,6 +20,9 @@ class CreateClassParams {
     required this.description,
     required this.teacherId,
     required this.teacherName,
+    this.room = '',
+    this.schedule = '',
+    this.term = '',
   });
 }
 
@@ -48,6 +54,9 @@ class CreateClassUseCase {
       enrolledStudentIds: const [],
       createdAt: DateTime.now(),
       isActive: true,
+      room: params.room.trim(),
+      schedule: params.schedule.trim(),
+      term: params.term.trim(),
     );
 
     return repository.createClass(newClass);

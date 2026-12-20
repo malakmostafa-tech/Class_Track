@@ -14,6 +14,8 @@ class RegisterWithEmail {
     required String password,
     required String name,
     required UserRole role,
+    String? university,
+    String? roleId,
   }) {
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) {
@@ -24,11 +26,22 @@ class RegisterWithEmail {
       );
     }
 
+    final trimmedUniversity = university?.trim();
+    final trimmedRoleId = roleId?.trim();
+
     return _repository.registerWithEmailAndPassword(
       email: email.trim(),
       password: password,
       name: trimmedName,
       role: role,
+      university:
+          trimmedUniversity != null && trimmedUniversity.isNotEmpty
+              ? trimmedUniversity
+              : null,
+      roleId:
+          trimmedRoleId != null && trimmedRoleId.isNotEmpty
+              ? trimmedRoleId
+              : null,
     );
   }
 }

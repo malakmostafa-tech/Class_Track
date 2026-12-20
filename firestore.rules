@@ -17,6 +17,8 @@ service cloud.firestore {
     //   - name: string (required, 1..120 chars)
     //   - role: string (required, immutable, strictly 'teacher' or 'student')
     //   - createdAt: timestamp (required, immutable, must equal request.time on create)
+    //   - university: string | null (optional, 1..160 chars)
+    //   - roleId: string | null (optional, 1..64 chars)
     //
     // Collection: attendance
     // Document ID: {sessionId}_{studentId} (enforces single immutable record per student per session)
@@ -79,8 +81,9 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidUser(data, userId) {
-      let allowedFields = ['uid', 'email', 'name', 'role', 'createdAt'];
-      return hasRequiredFields(allowedFields) &&
+      let requiredFields = ['uid', 'email', 'name', 'role', 'createdAt'];
+      let allowedFields = ['uid', 'email', 'name', 'role', 'createdAt', 'university', 'roleId'];
+      return hasRequiredFields(requiredFields) &&
         hasOnlyAllowedFields(allowedFields) &&
         isValidString(data.uid, 1, 128) &&
         data.uid == userId &&
@@ -88,7 +91,9 @@ service cloud.firestore {
         isValidString(data.name, 1, 120) &&
         data.role is string &&
         data.role in ['teacher', 'student'] &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp &&
+        (!('university' in data) || data.university == null || isValidString(data.university, 1, 160)) &&
+        (!('roleId' in data) || data.roleId == null || isValidString(data.roleId, 1, 64));
     }
 
     // Validate attendance payload schema, student identity, and composite document ID

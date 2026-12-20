@@ -34,6 +34,38 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<AuthUser?> restoreCurrentUser() async {
+    final firebaseUser = _remoteDataSource.currentUser;
+    if (firebaseUser == null) {
+      _authenticatedUser = null;
+      return null;
+    }
+    if (_authenticatedUser?.uid == firebaseUser.uid &&
+        _authenticatedUser?.role != null) {
+      return _authenticatedUser;
+    }
+
+    final profile = await _userProfileDataSource.getUserProfile(
+      firebaseUser.uid,
+    );
+    if (profile == null || profile.role == null) {
+      await _cleanupAuthSession(deleteAccount: false);
+      return null;
+    }
+
+    final resolvedUser = AuthUser(
+      uid: firebaseUser.uid,
+      email: profile.email ?? firebaseUser.email,
+      displayName: profile.displayName ?? firebaseUser.displayName,
+      role: profile.role,
+      university: profile.university,
+      roleId: profile.roleId,
+    );
+    _authenticatedUser = resolvedUser;
+    return resolvedUser;
+  }
+
+  @override
   Future<AuthUser> signInWithEmailAndPassword({
     required String email,
     required String password,
@@ -61,6 +93,8 @@ class AuthRepositoryImpl implements AuthRepository {
         email: profile.email ?? signedInUser.email,
         displayName: profile.displayName ?? signedInUser.displayName,
         role: role,
+        university: profile.university,
+        roleId: profile.roleId,
       );
       _authenticatedUser = resolvedUser;
       return resolvedUser;
@@ -73,6 +107,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
     required String name,
     required UserRole role,
+    String? university,
+    String? roleId,
   }) {
     return _execute(() async {
       final createdUser = await _remoteDataSource.registerWithEmailAndPassword(
@@ -82,12 +118,24 @@ class AuthRepositoryImpl implements AuthRepository {
       );
 
       final resolvedEmail = createdUser.email ?? email;
+      final trimmedUniversity = university?.trim();
+      final trimmedRoleId = roleId?.trim();
+      final normalizedUniversity =
+          trimmedUniversity != null && trimmedUniversity.isNotEmpty
+              ? trimmedUniversity
+              : null;
+      final normalizedRoleId =
+          trimmedRoleId != null && trimmedRoleId.isNotEmpty
+              ? trimmedRoleId
+              : null;
       try {
         await _userProfileDataSource.saveUserProfile(
           uid: createdUser.uid,
           email: resolvedEmail,
           name: name,
           role: role,
+          university: normalizedUniversity,
+          roleId: normalizedRoleId,
         );
       } catch (_) {
         // Prevent leaving an authenticated session without a Firestore role profile.
@@ -100,6 +148,8 @@ class AuthRepositoryImpl implements AuthRepository {
         email: resolvedEmail,
         displayName: name,
         role: role,
+        university: normalizedUniversity,
+        roleId: normalizedRoleId,
       );
       _authenticatedUser = resolvedUser;
       return resolvedUser;
