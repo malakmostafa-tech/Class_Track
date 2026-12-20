@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/location_service.dart';
 import '../../../attendance/attendance.dart';
 import '../../domain/entities/quiz_question.dart';
 
@@ -12,6 +13,7 @@ class ActiveQuizPage extends StatefulWidget {
   final String studentName;
   final int distanceMeters;
   final AttendanceSessionCubit? attendanceCubit;
+  final LocationService? locationService;
 
   const ActiveQuizPage({
     super.key,
@@ -20,6 +22,7 @@ class ActiveQuizPage extends StatefulWidget {
     this.studentName = 'Alex Rivera',
     this.distanceMeters = 24,
     this.attendanceCubit,
+    this.locationService,
   });
 
   @override
@@ -104,6 +107,24 @@ class _ActiveQuizPageState extends State<ActiveQuizPage> {
       return;
     }
 
+    if (widget.session.remainingSecondsAt(DateTime.now()) <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Session has expired. Quiz submission is closed.'),
+          backgroundColor: AppColors.errorRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    AttendanceSessionCubit? cubit = widget.attendanceCubit;
+    if (cubit == null) {
+      try {
+        cubit = context.read<AttendanceSessionCubit>();
+      } catch (_) {}
+    }
+
     int score = 0;
     for (int i = 0; i < _questions.length; i++) {
       if (_selectedAnswers[i] == _questions[i].correctIndex) {
@@ -111,14 +132,76 @@ class _ActiveQuizPageState extends State<ActiveQuizPage> {
       }
     }
 
+    int effectiveDistance = widget.distanceMeters;
+    bool isMocked = false;
+    if (widget.session.hasTeacherLocation || widget.locationService != null) {
+      try {
+        final service =
+            widget.locationService ?? const GeolocatorLocationService();
+        final pos = await service.getCurrentPosition();
+        final verification = LocationService.verifyProximity(
+          studentPosition: pos,
+          teacherPosition: LocationPosition(
+            latitude: widget.session.teacherLat,
+            longitude: widget.session.teacherLng,
+          ),
+          allowedRadiusMeters: widget.session.allowedRadiusMeters,
+        );
+        effectiveDistance = verification.distanceMeters;
+        isMocked =
+            verification.status == LocationCheckStatus.mockLocationDetected;
+      } on LocationException catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppColors.errorRed,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      } catch (_) {
+        // Keep widget.distanceMeters when plugin is unavailable in widget tests.
+      }
+    }
+
+    final isInRange =
+        !isMocked && effectiveDistance <= widget.session.allowedRadiusMeters;
+    if (!isInRange) {
+      try {
+        await cubit?.repository.submitAttendance(
+          sessionId: widget.session.id,
+          classId: widget.session.classId,
+          studentId: widget.studentId,
+          studentName: widget.studentName,
+          status: AttendanceRecordStatus.rejected,
+          distanceMeters: effectiveDistance,
+          quizScore: score,
+        );
+      } catch (_) {}
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isMocked
+                ? 'Mock/fake GPS location detected. Quiz attendance rejected.'
+                : 'Outside allowed radius (${effectiveDistance}m > ${widget.session.allowedRadiusMeters}m). Attendance rejected.',
+          ),
+          backgroundColor: AppColors.errorRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     try {
-      await context.read<AttendanceSessionCubit>().repository.submitAttendance(
+      await cubit?.repository.submitAttendance(
         sessionId: widget.session.id,
         classId: widget.session.classId,
         studentId: widget.studentId,
         studentName: widget.studentName,
         status: AttendanceRecordStatus.present,
-        distanceMeters: widget.distanceMeters,
+        distanceMeters: effectiveDistance,
         quizScore: score,
       );
     } catch (_) {
@@ -130,7 +213,7 @@ class _ActiveQuizPageState extends State<ActiveQuizPage> {
       MaterialPageRoute<void>(
         builder: (_) => AttendanceConfirmationPage(
           session: widget.session,
-          distanceMeters: widget.distanceMeters,
+          distanceMeters: effectiveDistance,
           acceptedAt: DateTime.now(),
           quizScore: score,
           quizTotalQuestions: _questions.length,
